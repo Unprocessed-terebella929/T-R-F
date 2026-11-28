@@ -20,6 +20,31 @@ async function fetchDeposit(baseUrl, token, depositId) {
   return { ok: response.ok, record };
 }
 
+async function resolvePawaToken() {
+  const envToken = (process.env.PAWAPAY_API_TOKEN || '').trim();
+  if (envToken) {
+    return envToken;
+  }
+  const sbUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!sbUrl || !sbKey) {
+    return '';
+  }
+  try {
+    const r = await fetch(`${sbUrl}/storage/v1/object/trf-state/pawapay-vault.json`, {
+      headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!r.ok) {
+      return '';
+    }
+    const d = await r.json();
+    return String(d?.apiToken || '').trim();
+  } catch {
+    return '';
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Méthode non autorisée.' });
@@ -28,7 +53,7 @@ export default async function handler(req, res) {
   if (!UUID_RE.test(depositId)) {
     return res.status(400).json({ error: 'Identifiant de dépôt invalide.' });
   }
-  const token = (process.env.PAWAPAY_API_TOKEN || '').trim();
+  const token = await resolvePawaToken();
   if (!token) {
     return res.status(200).json({
       depositId,
