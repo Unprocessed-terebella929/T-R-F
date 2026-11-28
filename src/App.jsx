@@ -129,7 +129,7 @@ function SiteFooter() {
           rel="noopener noreferrer"
           className="hover:text-[#1C1914] transition-colors py-1"
         >
-          Accès Cockpit privé ↗
+          Gestion ↗
         </a>
       </div>
     </footer>

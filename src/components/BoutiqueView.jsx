@@ -125,8 +125,73 @@ function EmptyCatalogGrid() {
   );
 }
 
+function ColorVariantBar({ variants, activeIdx, onSelect }) {
+  if (!Array.isArray(variants) || variants.length === 0) {
+    return null;
+  }
+  const firstHex = variants[0]?.colorHex || '#8C2D2D';
+  const secondHex = variants[1]?.colorHex || firstHex;
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+      {variants.length >= 2 && (
+        <span
+          title="Pièce multi-couleurs"
+          className="w-4 h-4 rounded-sm border border-[#4E4634]/35 shrink-0"
+          style={{
+            background: `linear-gradient(135deg, ${firstHex} 50%, ${secondHex} 50%)`
+          }}
+        />
+      )}
+      {variants.map((v, idx) => {
+        const active = idx === activeIdx;
+        return (
+          <button
+            key={v.id || idx}
+            type="button"
+            onClick={() => onSelect(idx)}
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium border transition-all ${
+              active
+                ? 'border-[#1C1914] bg-[#1C1914] text-[#FAF7F0]'
+                : 'border-[#4E4634]/25 bg-[#F4EFE4] text-[#1C1914]'
+            }`}
+          >
+            <span
+              className="w-2.5 h-2.5 rounded-xs border border-black/20 shrink-0"
+              style={{ backgroundColor: v.colorHex || '#C2B088' }}
+            />
+            <span>{v.colorName || `Couleur ${idx + 1}`}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
+  const [colorIdx, setColorIdx] = useState(0);
+  const variants = Array.isArray(item.variants) ? item.variants : [];
+  const currentVariant = variants[colorIdx] || null;
+  const activeImage = currentVariant?.image || item.image;
+  const activeColorName = currentVariant?.colorName || item.colorName || '';
   const priceLabel = item.price > 0 ? `${item.price} $` : 'Sur demande';
+
+  const handleSelectStudio = () => {
+    onOpenStudio({
+      ...item,
+      image: activeImage,
+      title: activeColorName ? `${item.title} (${activeColorName})` : item.title
+    });
+  };
+
+  const handleAdd = () => {
+    onAddToCart({
+      ...item,
+      image: activeImage,
+      title: activeColorName ? `${item.title} · ${activeColorName}` : item.title
+    });
+  };
+
   return (
     <Reveal delay={(index % 3) * 80}>
       <article
@@ -135,34 +200,48 @@ function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
       >
         <button
           type="button"
-          onClick={() => onOpenStudio(item)}
-          className="aspect-[4/5] bg-[#EAE2D2] overflow-hidden"
+          onClick={handleSelectStudio}
+          className="aspect-[4/5] bg-[#EAE2D2] overflow-hidden relative"
         >
           <img
-            src={item.image}
+            src={activeImage}
             alt={item.title}
             loading="lazy"
             className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
           />
         </button>
-        <div className="p-4 flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-[#665E4E]">
-              {item.category}
-            </p>
+        <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-2.5">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[10px] uppercase tracking-[0.16em] text-[#665E4E]">
+                {item.category}
+              </p>
+              <p className="text-xs font-bold text-[#1C1914]">{priceLabel}</p>
+            </div>
             <h3 className="font-display text-lg text-[#1C1914] truncate">
               {item.title}
             </h3>
-            <p className="text-xs font-bold text-[#4E4634]">{priceLabel}</p>
+            {item.description && (
+              <p className="text-[11px] text-[#665E4E] line-clamp-2 leading-relaxed">
+                {item.description}
+              </p>
+            )}
+            <ColorVariantBar
+              variants={variants}
+              activeIdx={colorIdx}
+              onSelect={setColorIdx}
+            />
           </div>
-          <button
-            type="button"
-            onClick={() => onAddToCart(item)}
-            className={ADD_BTN_CLS}
-            aria-label="Ajouter au panier"
-          >
-            <PlusIcon className="w-4 h-4" />
-          </button>
+          <div className="flex items-center justify-end pt-1">
+            <button
+              type="button"
+              onClick={handleAdd}
+              className={ADD_BTN_CLS}
+              aria-label="Ajouter au panier"
+            >
+              <PlusIcon className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </article>
     </Reveal>

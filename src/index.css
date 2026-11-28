@@ -302,42 +302,17 @@ body {
   animation: goldLineSlide 4.8s linear infinite;
 }
 
-/* Bouton principal avec éclat métallique diagonal au survol */
+/* Bouton principal sobre et mat sans surbrillance */
 .btn-limewood {
   position: relative;
-  overflow: hidden;
   background-color: var(--limewood-deep);
   color: var(--surface-ivory);
-  border: 1px solid rgba(194, 176, 136, 0.38);
-  transition: transform 160ms ease, background-color 220ms ease,
-    box-shadow 260ms ease, border-color 220ms ease;
-}
-
-.btn-limewood::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    115deg,
-    transparent 20%,
-    rgba(228, 210, 166, 0.34) 48%,
-    rgba(255, 252, 244, 0.45) 52%,
-    transparent 76%
-  );
-  transform: translateX(-130%);
-  pointer-events: none;
+  border: 1px solid rgba(78, 70, 52, 0.25);
+  transition: transform 150ms ease, background-color 180ms ease;
 }
 
 .btn-limewood:hover {
   background-color: #3c3526;
-  border-color: rgba(228, 210, 166, 0.72);
-  box-shadow:
-    0 12px 24px -12px rgba(28, 25, 20, 0.56),
-    0 0 18px -6px rgba(194, 176, 136, 0.6);
-}
-
-.btn-limewood:hover::after {
-  animation: buttonSheen 720ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn-limewood:active,

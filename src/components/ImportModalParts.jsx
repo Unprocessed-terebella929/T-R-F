@@ -31,7 +31,7 @@ export function SealedNotice({ count, onFounderReopen }) {
           rel="noopener noreferrer"
           className="inline-block px-5 py-2.5 rounded-full text-xs font-medium btn-vintage-ghost"
         >
-          Ouvrir le Cockpit Admin ↗
+          Gestion ↗
         </a>
       </div>
     </div>

@@ -54,6 +54,11 @@ function StudioControls({
       <h2 className="font-display text-2xl sm:text-3xl lg:text-4xl text-[#1C1914] break-words">
         {target.title}
       </h2>
+      {target.description && (
+        <p className="text-xs text-[#665E4E] leading-relaxed">
+          {target.description}
+        </p>
+      )}
       <p className="text-sm font-bold text-[#4E4634]">{priceText}</p>
       <div className="flex flex-wrap items-center gap-2.5 pt-2">
         <button

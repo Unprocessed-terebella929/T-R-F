@@ -160,7 +160,7 @@ function DesktopNav({ activeTab, onChangeTab }) {
             key={tab.id}
             type="button"
             onClick={() => onChangeTab(tab.id)}
-            className={`px-3.5 py-2 rounded-full text-xs font-medium transition-all ${cls}`}
+            className={`px-3 py-1.5 rounded-full text-[11px] font-medium transition-all ${cls}`}
           >
             {tab.label}
           </button>
@@ -183,7 +183,7 @@ function MobileNav({ activeTab, onChangeTab }) {
             key={tab.id}
             type="button"
             onClick={() => onChangeTab(tab.id)}
-            className={`px-1 py-2 rounded-full text-[11px] font-medium text-center truncate ${cls}`}
+            className={`px-1 py-1.5 rounded-full text-[10.5px] font-medium text-center truncate ${cls}`}
           >
             {tab.label}
           </button>
@@ -251,7 +251,7 @@ export function Header({
               rel="noopener noreferrer"
               className={COCKPIT_CLS}
             >
-              <span>Cockpit</span>
+              <span>Gestion</span>
               <ArrowOutIcon className="w-3.5 h-3.5 text-[#4E4634]" />
             </a>
             <button
