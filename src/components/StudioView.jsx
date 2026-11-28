@@ -102,6 +102,60 @@ function computeImgTransform(orbit, tilt, angle, zoom) {
   ].join(' ');
 }
 
+function Volumetric3DStage({ target, orbit, tilt, angle, zoom, onMove, onLeave }) {
+  const depthLayers = [-12, -8, -4, 0, 4, 8];
+  const baseTransform = computeImgTransform(orbit, tilt, angle, zoom);
+
+  return (
+    <div
+      onMouseMove={onMove}
+      onMouseLeave={onLeave}
+      className={`${FRAME_CLS} relative`}
+      style={{ perspective: '1100px' }}
+    >
+      <div
+        className="absolute inset-3 rounded-full border border-[#C2B088]/35 pointer-events-none"
+        style={{
+          transform: 'rotateX(68deg)',
+          boxShadow: '0 0 24px rgba(194, 176, 136, 0.25)'
+        }}
+      />
+      <div
+        className={`relative w-[82%] h-[82%] transition-transform duration-300 ${
+          orbit ? 'animate-studio-orbit' : ''
+        }`}
+        style={{
+          transformStyle: 'preserve-3d',
+          transform: baseTransform
+        }}
+      >
+        {depthLayers.map((z, idx) => {
+          const isFront = idx === depthLayers.length - 1;
+          return (
+            <img
+              key={z}
+              src={target.image}
+              alt={isFront ? target.title : ''}
+              aria-hidden={!isFront}
+              className="absolute inset-0 w-full h-full object-cover rounded-xl"
+              style={{
+                transform: `translateZ(${z}px)`,
+                filter: isFront
+                  ? 'drop-shadow(0 18px 28px rgba(28,25,20,0.28))'
+                  : 'brightness(0.72) contrast(1.08)',
+                opacity: isFront ? 1 : 0.45
+              }}
+            />
+          );
+        })}
+      </div>
+      <span className="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full bg-[#1C1914]/75 text-[#FAF7F0] text-[9px] tracking-[0.18em] uppercase">
+        Volume 3D Multi-Angles · SVG / PNG / RAW
+      </span>
+    </div>
+  );
+}
+
 function StudioThumbnailStrip({ products, targetId, onSelectItem }) {
   if (products.length <= 1) {
     return null;
@@ -151,24 +205,18 @@ export function StudioView({ activeItem, products, onSelectItem }) {
     return <EmptyStudio />;
   }
 
-  const transform = computeImgTransform(orbit, tilt, angle, zoom);
-  const orbitAnim = orbit ? 'animate-studio-orbit' : '';
-
   return (
     <section className="space-y-4 animate-rise">
       <div className={STAGE_CARD_CLS}>
-        <div
-          onMouseMove={(e) => !orbit && setTilt(getPointerTilt(e))}
-          onMouseLeave={() => setTilt({ x: 0, y: 0 })}
-          className={FRAME_CLS}
-        >
-          <img
-            src={target.image}
-            alt={target.title}
-            style={{ transform }}
-            className={`w-full h-full object-cover transition-transform duration-300 ${orbitAnim}`}
-          />
-        </div>
+        <Volumetric3DStage
+          target={target}
+          orbit={orbit}
+          tilt={tilt}
+          angle={angle}
+          zoom={zoom}
+          onMove={(e) => !orbit && setTilt(getPointerTilt(e))}
+          onLeave={() => setTilt({ x: 0, y: 0 })}
+        />
         <StudioControls
           target={target}
           orbit={orbit}

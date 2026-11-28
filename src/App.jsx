@@ -168,13 +168,27 @@ function useStoreState() {
 
   useEffect(() => {
     let active = true;
-    pullPublishedState().then((payload) => {
-      if (active && payload) {
-        applyBridgePayload(payload, { setProducts, setOrders, setSignatures });
+    const syncNow = () => {
+      pullPublishedState().then((payload) => {
+        if (active && payload) {
+          applyBridgePayload(payload, { setProducts, setOrders, setSignatures });
+        }
+      });
+    };
+    syncNow();
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') {
+        syncNow();
       }
-    });
+    };
+    window.addEventListener('focus', syncNow);
+    document.addEventListener('visibilitychange', onFocus);
+    const timer = window.setInterval(syncNow, 12000);
     return () => {
       active = false;
+      window.removeEventListener('focus', syncNow);
+      document.removeEventListener('visibilitychange', onFocus);
+      window.clearInterval(timer);
     };
   }, []);
 

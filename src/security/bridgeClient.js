@@ -1,10 +1,11 @@
 const BRIDGE_URL = '/api/store-bridge';
-const SYNC_TIMEOUT_MS = 5000;
+const SYNC_TIMEOUT_MS = 9000;
 
 export async function pullPublishedState() {
   try {
-    const resp = await fetch(BRIDGE_URL, {
+    const resp = await fetch(`${BRIDGE_URL}?t=${Date.now()}`, {
       method: 'GET',
+      cache: 'no-store',
       signal: AbortSignal.timeout(SYNC_TIMEOUT_MS)
     });
     if (!resp.ok) {
