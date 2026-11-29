@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   MOBILE_OPERATORS,
-  initiatePawaPayDeposit,
-  checkPawaPayStatus
+  checkPawaPayStatus,
+  initiatePawaPayDeposit
 } from '../security/pawapayClient.js';
 
 const PHONE_INPUT_CLS = [
@@ -26,7 +26,7 @@ const PAY_BTN_CLS = [
   'font-medium btn-limewood disabled:opacity-50'
 ].join(' ');
 
-function OperatorSelector({ operator, onSelect }) {
+function OperatorSelector({ operator, onSelect, disabled }) {
   return (
     <div className="grid grid-cols-3 gap-1.5">
       {MOBILE_OPERATORS.map((op) => {
@@ -35,6 +35,7 @@ function OperatorSelector({ operator, onSelect }) {
           <button
             key={op.id}
             type="button"
+            disabled={disabled}
             onClick={() => onSelect(op.id)}
             className={`${OP_BTN_CLS} ${cls}`}
           >
@@ -46,12 +47,13 @@ function OperatorSelector({ operator, onSelect }) {
   );
 }
 
-function PhoneCurrencyRow({ phone, onPhone, currency, onCurrency }) {
+function PhoneCurrencyRow({ phone, onPhone, currency, onCurrency, disabled }) {
   return (
     <div className="flex gap-2 min-w-0">
       <input
         type="tel"
         value={phone}
+        disabled={disabled}
         onChange={(e) => onPhone(e.target.value)}
         placeholder="0812345678 ou 243..."
         className={PHONE_INPUT_CLS}
@@ -59,6 +61,7 @@ function PhoneCurrencyRow({ phone, onPhone, currency, onCurrency }) {
       />
       <select
         value={currency}
+        disabled={disabled}
         onChange={(e) => onCurrency(e.target.value)}
         aria-label="Devise"
         className={CURRENCY_CLS}
@@ -70,87 +73,111 @@ function PhoneCurrencyRow({ phone, onPhone, currency, onCurrency }) {
   );
 }
 
-async function runDepositRequest(payload, onAccepted, onMessage) {
-  onMessage('Connexion sécurisée vers pawaPay...');
-  try {
-    const res = await initiatePawaPayDeposit(payload);
-    onAccepted(res.depositId);
-    onMessage('Demande acceptée. Confirmez sur votre téléphone.');
-  } catch (err) {
-    onMessage(err.message);
-  }
-}
-
-async function runStatusVerify(depositId, operator, onSuccess, onMessage) {
-  try {
-    const res = await checkPawaPayStatus(depositId);
-    onMessage(`Statut pawaPay : ${res.status}`);
-    if (res.status === 'COMPLETED' || res.status === 'ACCEPTED') {
-      onSuccess({
-        paymentMethod: `pawaPay (${operator.toUpperCase()})`,
-        depositId
-      });
-    }
-  } catch (err) {
-    onMessage(err.message);
-  }
-}
-
-function usePawaPayFlow(total, onSuccessOrder) {
+export function PawaPayCheckout({ total, onSuccessOrder }) {
   const [operator, setOperator] = useState('mpesa');
   const [phone, setPhone] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [statusMsg, setStatusMsg] = useState('');
+  const [apiMode, setApiMode] = useState('');
   const [depositId, setDepositId] = useState('');
   const [busy, setBusy] = useState(false);
+  const pollTimer = useRef(null);
+
+  const stopPolling = () => {
+    if (pollTimer.current) {
+      window.clearInterval(pollTimer.current);
+      pollTimer.current = null;
+    }
+  };
+
+  useEffect(() => () => stopPolling(), []);
+
+  const verifyOnce = async (id, currentOp, currentMode) => {
+    try {
+      const res = await checkPawaPayStatus(id);
+      if (res.status === 'COMPLETED') {
+        stopPolling();
+        setBusy(false);
+        setStatusMsg('Paiement confirmé par pawaPay. Commande validée ✓');
+        onSuccessOrder({
+          paymentMethod: `pawaPay (${currentOp.toUpperCase()})`,
+          depositId: id
+        });
+        return true;
+      }
+      if (res.status === 'FAILED' || res.status === 'REJECTED') {
+        stopPolling();
+        setBusy(false);
+        setStatusMsg(
+          `Paiement refusé : ${res.failureReason || 'Opération annulée sur le mobile.'}`
+        );
+        return true;
+      }
+      const modeHint =
+        (res.mode || currentMode) === 'sandbox'
+          ? 'Validation automatique pawaPay Sandbox en cours...'
+          : 'En attente de votre code PIN Mobile Money sur votre téléphone...';
+      setStatusMsg(`${modeHint} (${res.status})`);
+      return false;
+    } catch {
+      return false;
+    }
+  };
 
   const handlePay = async (event) => {
     event.preventDefault();
     if (busy) {
       return;
     }
+    stopPolling();
     setBusy(true);
-    await runDepositRequest(
-      { operator, phone, amount: total, currency },
-      setDepositId,
-      setStatusMsg
-    );
-    setBusy(false);
+    setDepositId('');
+    setStatusMsg('Initialisation sécurisée auprès de pawaPay...');
+    try {
+      const res = await initiatePawaPayDeposit({
+        operator,
+        phone,
+        amount: total,
+        currency
+      });
+      setDepositId(res.depositId);
+      setApiMode(res.mode || '');
+      const initialHint =
+        res.mode === 'sandbox'
+          ? 'Clé pawaPay Sandbox détectée : confirmation automatique en cours (aucun Push GSM réel n’est envoyé sur la SIM en mode test)...'
+          : 'Push USSD envoyé sur votre téléphone. Saisissez votre code PIN Mobile Money...';
+      setStatusMsg(initialHint);
+
+      let attempts = 0;
+      pollTimer.current = window.setInterval(async () => {
+        attempts += 1;
+        const done = await verifyOnce(res.depositId, operator, res.mode);
+        if (!done && attempts >= 24) {
+          stopPolling();
+          setBusy(false);
+          setStatusMsg(
+            'Délai d’attente écoulé. Cliquez sur « Vérifier maintenant » si vous avez validé votre PIN.'
+          );
+        }
+      }, 2200);
+    } catch (err) {
+      setBusy(false);
+      setStatusMsg(err.message);
+    }
   };
 
-  const handleVerify = async () => {
-    if (!depositId || busy) {
+  const handleManualVerify = async () => {
+    if (!depositId) {
       return;
     }
     setBusy(true);
-    await runStatusVerify(depositId, operator, onSuccessOrder, setStatusMsg);
+    await verifyOnce(depositId, operator, apiMode);
     setBusy(false);
   };
 
-  return {
-    operator,
-    setOperator,
-    phone,
-    setPhone,
-    currency,
-    setCurrency,
-    statusMsg,
-    depositId,
-    busy,
-    handlePay,
-    handleVerify
-  };
-}
-
-export function PawaPayCheckout({ total, onSuccessOrder }) {
-  const flow = usePawaPayFlow(total, onSuccessOrder);
-  const payLabel = flow.busy
-    ? 'Traitement...'
-    : `Payer ${total} ${flow.currency} via pawaPay`;
-
   return (
     <form
-      onSubmit={flow.handlePay}
+      onSubmit={handlePay}
       className="space-y-3 pt-3 border-t border-[#4E4634]/15"
     >
       <div className="flex items-center justify-between gap-2">
@@ -158,29 +185,35 @@ export function PawaPayCheckout({ total, onSuccessOrder }) {
         <span className={LABEL_CLS}>Mobile Money RDC (pawaPay)</span>
         <span className="embroidered-mark shrink-0">⊹·</span>
       </div>
-      <OperatorSelector operator={flow.operator} onSelect={flow.setOperator} />
-      <PhoneCurrencyRow
-        phone={flow.phone}
-        onPhone={flow.setPhone}
-        currency={flow.currency}
-        onCurrency={flow.setCurrency}
+      <OperatorSelector
+        operator={operator}
+        onSelect={setOperator}
+        disabled={busy}
       />
-      <button type="submit" disabled={flow.busy} className={PAY_BTN_CLS}>
-        {payLabel}
+      <PhoneCurrencyRow
+        phone={phone}
+        onPhone={setPhone}
+        currency={currency}
+        onCurrency={setCurrency}
+        disabled={busy}
+      />
+      <button type="submit" disabled={busy} className={PAY_BTN_CLS}>
+        {busy
+          ? 'Synchronisation pawaPay en direct...'
+          : `Payer ${total} ${currency} via pawaPay`}
       </button>
-      {flow.depositId && (
+      {depositId && !busy && (
         <button
           type="button"
-          onClick={flow.handleVerify}
-          disabled={flow.busy}
-          className="w-full py-2 min-h-[40px] rounded-xl text-xs font-medium btn-vintage-ghost"
+          onClick={handleManualVerify}
+          className="w-full py-2 min-h-[38px] rounded-xl text-xs font-medium btn-vintage-ghost"
         >
-          Vérifier la confirmation ({flow.depositId.slice(0, 8)}...)
+          Vérifier maintenant ({depositId.slice(0, 8)}...)
         </button>
       )}
-      {flow.statusMsg && (
-        <p className="text-[11px] text-center font-medium text-[#4E4634]">
-          {flow.statusMsg}
+      {statusMsg && (
+        <p className="text-[11px] text-center font-medium text-[#1C1914] bg-[#F4EFE4] p-2.5 rounded-xl border border-[#4E4634]/15 leading-relaxed">
+          {statusMsg}
         </p>
       )}
     </form>
