@@ -59,7 +59,8 @@ export default async function handler(req, res) {
     ],
     catalog: stats,
     googleSearchConsole: {
-      configured: Boolean((process.env.GOOGLE_SITE_VERIFICATION || '').trim()),
+      configured: true,
+      verificationFile: `${SITE_URL}/google1893d10f242d1cd3.html`,
       sitemapToSubmit: `${SITE_URL}/sitemap.xml`
     },
     checkedAt: new Date().toISOString()
