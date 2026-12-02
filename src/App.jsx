@@ -17,6 +17,12 @@ import {
   pullPublishedState,
   pushClientEvent
 } from './security/bridgeClient.js';
+import {
+  applyRouteSeo,
+  buildRoutePath,
+  parseLocationRoute,
+  syncCatalogJsonLd
+} from './seo/seoManager.js';
 
 const TAB_ORDER = NAV_TABS.map((t) => t.id);
 const SCROLL_TOP_PX = 260;
@@ -80,10 +86,13 @@ function resolveSwipeTarget(activeTab, deltaX, deltaY) {
 
 function ActiveView({
   activeTab,
+  activeMaison,
+  initialQuery,
   products,
   studioItem,
   orders,
   signatures,
+  onSelectMaison,
   onAddToCart,
   onOpenStudio,
   onSelectItem,
@@ -112,25 +121,76 @@ function ActiveView({
   return (
     <BoutiqueView
       products={products}
+      maison={activeMaison}
+      initialQuery={initialQuery}
+      onSelectMaison={onSelectMaison}
       onAddToCart={onAddToCart}
       onOpenStudio={onOpenStudio}
     />
   );
 }
 
-function SiteFooter() {
+function SiteFooter({ onNavigate }) {
   return (
     <footer className={FOOTER_CLS}>
       <div className={FOOTER_ROW_CLS}>
-        <span>© 2026 Ta référence.com — {BRAND_SLOGAN}</span>
-        <a
-          href={COCKPIT_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:text-[#1C1914] transition-colors py-1"
-        >
-          Gestion ↗
-        </a>
+        <span>© 2026 Ta référence.com — {BRAND_SLOGAN} · Kinshasa, RDC</span>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <a
+            href="/maison/bijouterie"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('boutique', 'bijouterie');
+            }}
+            className="hover:text-[#1C1914] transition-colors py-1"
+          >
+            Bijouterie
+          </a>
+          <a
+            href="/maison/horlogerie"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('boutique', 'horlogerie');
+            }}
+            className="hover:text-[#1C1914] transition-colors py-1"
+          >
+            Horlogerie
+          </a>
+          <a
+            href="/maison/maroquinerie"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('boutique', 'maroquinerie');
+            }}
+            className="hover:text-[#1C1914] transition-colors py-1"
+          >
+            Maroquinerie
+          </a>
+          <a
+            href="/maison/textiles"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('boutique', 'textiles');
+            }}
+            className="hover:text-[#1C1914] transition-colors py-1"
+          >
+            Textiles
+          </a>
+          <a
+            href="/sitemap.xml"
+            className="hover:text-[#1C1914] transition-colors py-1"
+          >
+            Plan du site
+          </a>
+          <a
+            href={COCKPIT_URL}
+            target="_blank"
+            rel="nofollow noopener noreferrer"
+            className="hover:text-[#1C1914] transition-colors py-1"
+          >
+            Gestion ↗
+          </a>
+        </div>
       </div>
     </footer>
   );
@@ -268,20 +328,56 @@ function useScrollChrome() {
 }
 
 function useAppNavigation(cartOpen, importOpen) {
-  const [activeTab, setActiveTab] = useState('boutique');
+  const initialRoute = parseLocationRoute(
+    window.location.pathname,
+    window.location.search
+  );
+  const [activeTab, setActiveTab] = useState(initialRoute.tab);
+  const [activeMaison, setActiveMaison] = useState(initialRoute.maison);
+  const [initialQuery] = useState(initialRoute.query);
   const chrome = useScrollChrome();
   const touchStart = useRef({ x: 0, y: 0, ignored: false, time: 0 });
   const lastSwipeAt = useRef(0);
 
+  useEffect(() => {
+    applyRouteSeo(activeTab, activeMaison);
+  }, [activeTab, activeMaison]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const parsed = parseLocationRoute(
+        window.location.pathname,
+        window.location.search
+      );
+      setActiveTab(parsed.tab);
+      setActiveMaison(parsed.maison);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigate = (tabId, maisonId = 'tous') => {
+    const nextMaison = tabId === 'boutique' ? maisonId : 'tous';
+    const nextPath = buildRoutePath(tabId, nextMaison);
+    if (window.location.pathname !== nextPath && !isPrivateImportHash()) {
+      window.history.pushState(null, '', nextPath);
+    }
+    if (tabId !== activeTab) {
+      chrome.resetChrome();
+      setActiveTab(tabId);
+      if (window.scrollY > 0) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+    }
+    setActiveMaison(nextMaison);
+  };
+
   const switchTab = (tabId) => {
-    if (tabId === activeTab) {
-      return;
-    }
-    chrome.resetChrome();
-    setActiveTab(tabId);
-    if (window.scrollY > 0) {
-      window.scrollTo({ top: 0, behavior: 'instant' });
-    }
+    navigate(tabId, tabId === 'boutique' ? 'tous' : activeMaison);
+  };
+
+  const selectMaison = (maisonId) => {
+    navigate('boutique', maisonId);
   };
 
   const handleTouchStart = (e) => {
@@ -323,9 +419,13 @@ function useAppNavigation(cartOpen, importOpen) {
 
   return {
     activeTab,
+    activeMaison,
+    initialQuery,
     showTop: chrome.showTop,
     chromeHidden: chrome.chromeHidden,
     switchTab,
+    selectMaison,
+    navigate,
     handleTouchStart,
     handleTouchEnd
   };
@@ -403,6 +503,10 @@ export default function App() {
   const { importOpen, openPrivatePanel, closePrivatePanel } = useImportModal();
   const nav = useAppNavigation(cartOpen, importOpen);
 
+  useEffect(() => {
+    syncCatalogJsonLd(store.products);
+  }, [store.products]);
+
   return (
     <div
       className="min-h-[100dvh] vintage-sand-bg flex flex-col"
@@ -421,10 +525,13 @@ export default function App() {
         <div key={nav.activeTab} className="animate-tab-enter">
           <ActiveView
             activeTab={nav.activeTab}
+            activeMaison={nav.activeMaison}
+            initialQuery={nav.initialQuery}
             products={store.products}
             studioItem={studioItem}
             orders={store.orders}
             signatures={store.signatures}
+            onSelectMaison={nav.selectMaison}
             onAddToCart={(item) => {
               store.addToCart(item);
               setCartOpen(true);
@@ -438,7 +545,7 @@ export default function App() {
           />
         </div>
       </main>
-      <SiteFooter onOpenImport={openPrivatePanel} />
+      <SiteFooter onNavigate={nav.navigate} onOpenImport={openPrivatePanel} />
       <BackToTopButton visible={nav.showTop && !nav.chromeHidden} />
       <AppOverlays
         store={store}

@@ -1,0 +1,67 @@
+const SITE_URL = 'https://www.tareference.click';
+const INDEXNOW_KEY = 'a9f3e7c1b4d842099e6f1a2c3d4e5f60';
+const BUCKET_PATH = '/storage/v1/object/trf-state/main.json';
+
+async function readCatalogStats() {
+  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!url || !key) {
+    return { productsCount: 0, signaturesCount: 0, updatedAt: null };
+  }
+  try {
+    const resp = await fetch(`${url}${BUCKET_PATH}`, {
+      method: 'GET',
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(5000)
+    });
+    if (!resp.ok) {
+      return { productsCount: 0, signaturesCount: 0, updatedAt: null };
+    }
+    const payload = await resp.json();
+    return {
+      productsCount: Array.isArray(payload?.products) ? payload.products.length : 0,
+      signaturesCount: Array.isArray(payload?.signatures) ? payload.signatures.length : 0,
+      updatedAt: payload?.updatedAt || null
+    };
+  } catch {
+    return { productsCount: 0, signaturesCount: 0, updatedAt: null };
+  }
+}
+
+export default async function handler(req, res) {
+  const stats = await readCatalogStats();
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+  return res.status(200).json({
+    ok: true,
+    site: 'Ta référence.com',
+    canonicalUrl: `${SITE_URL}/`,
+    locale: 'fr-CD',
+    region: 'Kinshasa, République Démocratique du Congo',
+    endpoints: {
+      robots: `${SITE_URL}/robots.txt`,
+      sitemap: `${SITE_URL}/sitemap.xml`,
+      llms: `${SITE_URL}/llms.txt`,
+      manifest: `${SITE_URL}/site.webmanifest`,
+      ogImage: `${SITE_URL}/og-tareference.svg`,
+      indexNowKey: `${SITE_URL}/${INDEXNOW_KEY}.txt`
+    },
+    routes: [
+      '/',
+      '/boutique',
+      '/maison/bijouterie',
+      '/maison/horlogerie',
+      '/maison/maroquinerie',
+      '/maison/textiles',
+      '/studio',
+      '/suivi',
+      '/signatures'
+    ],
+    catalog: stats,
+    googleSearchConsole: {
+      configured: Boolean((process.env.GOOGLE_SITE_VERIFICATION || '').trim()),
+      sitemapToSubmit: `${SITE_URL}/sitemap.xml`
+    },
+    checkedAt: new Date().toISOString()
+  });
+}

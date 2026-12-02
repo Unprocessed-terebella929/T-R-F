@@ -205,8 +205,9 @@ function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
         >
           <img
             src={activeImage}
-            alt={item.title}
+            alt={`${item.title} — ${item.category || 'Sélection'} · Ta référence.com Kinshasa`}
             loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
           />
         </button>
@@ -288,21 +289,130 @@ function BoutiqueToolbar({ query, onQueryChange, sortBy, onSortChange }) {
 
 function MaisonFilterRail({ maison, onSelect }) {
   return (
-    <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 no-scrollbar">
+    <nav
+      aria-label="Maisons de sélection"
+      className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 no-scrollbar"
+    >
       {MAISONS.map((m) => {
         const tone = maison === m.id ? 'btn-limewood' : 'btn-vintage-ghost';
+        const href = m.id === 'tous' ? '/' : `/maison/${m.id}`;
         return (
-          <button
+          <a
             key={m.id}
-            type="button"
-            onClick={() => onSelect(m.id)}
-            className={`${PILL_BASE_CLS} ${tone}`}
+            href={href}
+            aria-current={maison === m.id ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              onSelect(m.id);
+            }}
+            className={`${PILL_BASE_CLS} ${tone} inline-flex items-center`}
           >
             {m.label}
-          </button>
+          </a>
         );
       })}
-    </div>
+    </nav>
+  );
+}
+
+const MAISON_FAQ = [
+  {
+    q: 'Quels moyens de paiement sont acceptés à Kinshasa ?',
+    a: 'Règlement sécurisé par Mobile Money RDC (Vodacom M-Pesa, Orange Money, Airtel Money en USD ou CDF via pawaPay) ainsi que le paiement à la livraison.'
+  },
+  {
+    q: 'Comment examiner une pièce avant de la commander ?',
+    a: 'Chaque pièce s’ouvre dans notre Studio d’examen 3D avec rotation 90°, zoom haute précision et vue orbite pour vérifier chaque finition.'
+  },
+  {
+    q: 'Comment se déroule la livraison à Kinshasa ?',
+    a: 'Chaque commande validée est suivie en 4 sphères transparentes : Commande reçue, Préparation atelier, En acheminement, puis Livrée & signée.'
+  }
+];
+
+function EditorialMaisonBand({ onSelectMaison }) {
+  return (
+    <section
+      aria-labelledby="editorial-maison-heading"
+      className="archival-card rounded-2xl p-5 sm:p-6 space-y-4 mt-2"
+    >
+      <div className="space-y-1.5">
+        <p className="text-[10px] uppercase tracking-[0.22em] text-[#665E4E]">
+          ·⊹ À propos de Ta référence.com · Kinshasa, RDC ⊹·
+        </p>
+        <h2
+          id="editorial-maison-heading"
+          className="font-display text-xl sm:text-2xl text-[#1C1914]"
+        >
+          Une maison de sélection dédiée à l’essentiel
+        </h2>
+        <p className="text-xs text-[#665E4E] leading-relaxed max-w-3xl">
+          Basée à Kinshasa en République Démocratique du Congo, Ta référence.com
+          réunit des pièces durables et soignées en{' '}
+          <a
+            href="/maison/bijouterie"
+            onClick={(e) => {
+              e.preventDefault();
+              onSelectMaison('bijouterie');
+            }}
+            className="underline decoration-[#C2B088] underline-offset-2 text-[#1C1914]"
+          >
+            bijouterie
+          </a>
+          ,{' '}
+          <a
+            href="/maison/horlogerie"
+            onClick={(e) => {
+              e.preventDefault();
+              onSelectMaison('horlogerie');
+            }}
+            className="underline decoration-[#C2B088] underline-offset-2 text-[#1C1914]"
+          >
+            horlogerie
+          </a>
+          ,{' '}
+          <a
+            href="/maison/maroquinerie"
+            onClick={(e) => {
+              e.preventDefault();
+              onSelectMaison('maroquinerie');
+            }}
+            className="underline decoration-[#C2B088] underline-offset-2 text-[#1C1914]"
+          >
+            maroquinerie
+          </a>{' '}
+          et{' '}
+          <a
+            href="/maison/textiles"
+            onClick={(e) => {
+              e.preventDefault();
+              onSelectMaison('textiles');
+            }}
+            className="underline decoration-[#C2B088] underline-offset-2 text-[#1C1914]"
+          >
+            textiles
+          </a>
+          . Paiement fluide par Vodacom M-Pesa, Orange Money, Airtel Money ou à
+          la livraison.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+        {MAISON_FAQ.map((item) => (
+          <details
+            key={item.q}
+            className="rounded-xl border border-[#4E4634]/15 bg-[#F4EFE4]/60 px-3.5 py-2.5 text-xs"
+          >
+            <summary className="cursor-pointer font-medium text-[#1C1914] list-none flex items-center justify-between gap-2">
+              <span>{item.q}</span>
+              <span className="text-[#C2B088] shrink-0">✦</span>
+            </summary>
+            <p className="text-[11px] text-[#665E4E] leading-relaxed mt-2">
+              {item.a}
+            </p>
+          </details>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -322,11 +432,20 @@ function filterProducts(products, maison, query, sortBy) {
     });
 }
 
-export function BoutiqueView({ products, onAddToCart, onOpenStudio }) {
-  const [maison, setMaison] = useState('tous');
-  const [query, setQuery] = useState('');
+export function BoutiqueView({
+  products,
+  maison = 'tous',
+  onSelectMaison,
+  initialQuery = '',
+  onAddToCart,
+  onOpenStudio
+}) {
+  const [localMaison, setLocalMaison] = useState(maison);
+  const [query, setQuery] = useState(initialQuery);
   const [sortBy, setSortBy] = useState('recent');
-  const filtered = filterProducts(products, maison, query, sortBy);
+  const activeMaison = onSelectMaison ? maison : localMaison;
+  const handleSelectMaison = onSelectMaison || setLocalMaison;
+  const filtered = filterProducts(products, activeMaison, query, sortBy);
 
   return (
     <section className="space-y-6 animate-rise">
@@ -336,7 +455,7 @@ export function BoutiqueView({ products, onAddToCart, onOpenStudio }) {
         sortBy={sortBy}
         onSortChange={setSortBy}
       />
-      <MaisonFilterRail maison={maison} onSelect={setMaison} />
+      <MaisonFilterRail maison={activeMaison} onSelect={handleSelectMaison} />
       {filtered.length === 0 ? (
         <EmptyCatalogGrid />
       ) : (
@@ -352,6 +471,7 @@ export function BoutiqueView({ products, onAddToCart, onOpenStudio }) {
           ))}
         </div>
       )}
+      <EditorialMaisonBand onSelectMaison={handleSelectMaison} />
     </section>
   );
 }

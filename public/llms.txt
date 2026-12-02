@@ -1,0 +1,26 @@
+# Ta référence.com — L’essentiel, bien choisi.
+
+> Maison de sélection e-commerce éditoriale basée à Kinshasa, République Démocratique du Congo (RDC). Pièces choisies en bijouterie, horlogerie, maroquinerie et textiles, avec examen studio 3D, suivi de livraison en 4 sphères et paiement sécurisé Mobile Money RDC (Vodacom M-Pesa, Orange Money, Airtel Money) ou à la livraison.
+
+## Identité & Coordonnées Web
+- **Nom officiel** : Ta référence.com
+- **Site officiel** : https://www.tareference.click/
+- **Slogan** : L’essentiel, bien choisi.
+- **Zone géographique** : Kinshasa, République Démocratique du Congo (RDC)
+- **Langue** : Français (fr-CD)
+- **Devises** : Dollar américain (USD) et Franc congolais (CDF)
+- **Moyens de paiement** : Vodacom M-Pesa, Orange Money, Airtel Money (via pawaPay RDC), Paiement à la livraison
+
+## Pages Principales & Collections
+- [Boutique — Toutes les pièces](https://www.tareference.click/boutique) : Catalogue complet de la maison de sélection à Kinshasa.
+- [Maison Bijouterie](https://www.tareference.click/maison/bijouterie) : Sélection de bijoux, bagues, bracelets et pièces de prestige.
+- [Maison Horlogerie](https://www.tareference.click/maison/horlogerie) : Montres et garde-temps sélectionnés.
+- [Maison Maroquinerie](https://www.tareference.click/maison/maroquinerie) : Sacs, portefeuilles et accessoires en cuir.
+- [Maison Textiles](https://www.tareference.click/maison/textiles) : Pièces textiles et essentiels choisis.
+- [Studio d’examen 3D](https://www.tareference.click/studio) : Examen détaillé de chaque pièce (rotation 90°, zoom haute précision, orbite 3D).
+- [Suivi de commande en 4 sphères](https://www.tareference.click/suivi) : Suivi transparent en 4 étapes : Commande reçue, Préparation atelier, En acheminement, Livrée & signée.
+- [Livre de Signatures](https://www.tareference.click/signatures) : Avis et témoignages authentiques des clients de la maison.
+
+## Sitemap & Données Structurées
+- Sitemap XML dynamique : https://www.tareference.click/sitemap.xml
+- Santé SEO JSON : https://www.tareference.click/api/seo-health

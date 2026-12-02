@@ -144,6 +144,10 @@ function BrandLogo() {
   );
 }
 
+function tabHref(tabId) {
+  return tabId === 'boutique' ? '/' : `/${tabId}`;
+}
+
 function DesktopNav({ activeTab, onChangeTab }) {
   return (
     <nav
@@ -156,14 +160,18 @@ function DesktopNav({ activeTab, onChangeTab }) {
             ? 'btn-limewood'
             : 'text-[#1C1914]/80 hover:bg-[#EAE2D2]/85 hover:text-[#1C1914]';
         return (
-          <button
+          <a
             key={tab.id}
-            type="button"
-            onClick={() => onChangeTab(tab.id)}
+            href={tabHref(tab.id)}
+            aria-current={activeTab === tab.id ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              onChangeTab(tab.id);
+            }}
             className={`px-3 py-1.5 rounded-full text-[11px] font-medium transition-all ${cls}`}
           >
             {tab.label}
-          </button>
+          </a>
         );
       })}
     </nav>
@@ -179,14 +187,18 @@ function MobileNav({ activeTab, onChangeTab }) {
       {NAV_TABS.map((tab) => {
         const cls = activeTab === tab.id ? 'btn-limewood' : 'text-[#4E4634]';
         return (
-          <button
+          <a
             key={tab.id}
-            type="button"
-            onClick={() => onChangeTab(tab.id)}
+            href={tabHref(tab.id)}
+            aria-current={activeTab === tab.id ? 'page' : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              onChangeTab(tab.id);
+            }}
             className={`px-1 py-1.5 rounded-full text-[10.5px] font-medium text-center truncate ${cls}`}
           >
             {tab.label}
-          </button>
+          </a>
         );
       })}
     </nav>
@@ -236,19 +248,23 @@ export function Header({
       </div>
       <header className={`${HEADER_BASE_CLS} ${shadow} ${visibility}`}>
         <div className={BAR_ROW_CLS}>
-          <button
-            type="button"
-            onClick={() => onChangeTab('boutique')}
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              onChangeTab('boutique');
+            }}
             className="text-left focus:outline-none min-w-0 shrink"
+            aria-label="Accueil Ta référence.com"
           >
             <BrandLogo />
-          </button>
+          </a>
           <DesktopNav activeTab={activeTab} onChangeTab={onChangeTab} />
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <a
               href={COCKPIT_URL}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="nofollow noopener noreferrer"
               className={COCKPIT_CLS}
             >
               <span>Gestion</span>

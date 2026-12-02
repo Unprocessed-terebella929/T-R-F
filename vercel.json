@@ -1,4 +1,17 @@
 {
+  "redirects": [
+    {
+      "source": "/:path(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "tareference.click"
+        }
+      ],
+      "destination": "https://www.tareference.click/:path",
+      "permanent": true
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -15,11 +28,24 @@
           "value": "max-age=63072000; includeSubDomains; preload"
         }
       ]
+    },
+    {
+      "source": "/(robots\\.txt|llms\\.txt|site\\.webmanifest|favicon\\.svg|og-tareference\\.svg)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, s-maxage=86400"
+        }
+      ]
     }
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|assets/).*)",
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/((?!api/|assets/|robots\\.txt$|sitemap\\.xml$|llms\\.txt$|site\\.webmanifest$|favicon\\.svg$|og-tareference\\.svg$|a9f3e7c1b4d842099e6f1a2c3d4e5f60\\.txt$|google[a-z0-9]+\\.html$).*)",
       "destination": "/index.html"
     }
   ]
