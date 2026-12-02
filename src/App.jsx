@@ -43,7 +43,7 @@ const SHELL_WIDTH =
 const MAIN_CLS = `flex-1 w-full ${SHELL_WIDTH} py-5 sm:py-7 lg:py-9`;
 const FOOTER_CLS = [
   'border-t border-[#4E4634]/15 py-5 text-center',
-  'pb-[max(1.25rem,env(safe-area-inset-bottom))]'
+  'pb-[max(5.25rem,calc(env(safe-area-inset-bottom)+4.5rem))] lg:pb-6'
 ].join(' ');
 const FOOTER_ROW_CLS = [
   SHELL_WIDTH,

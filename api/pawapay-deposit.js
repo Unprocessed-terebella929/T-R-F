@@ -8,6 +8,7 @@ import {
 
 const CURRENCIES = ['USD', 'CDF'];
 const MAX_AMOUNT = 1000000;
+const ORDERS_VAULT_PATH = '/storage/v1/object/trf-state/pawapay-orders.json';
 
 function parseBody(raw) {
   if (!raw) {
@@ -20,6 +21,39 @@ function parseBody(raw) {
     return JSON.parse(raw);
   } catch {
     return {};
+  }
+}
+
+async function savePendingDeposit(entry) {
+  const sbUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!sbUrl || !sbKey) {
+    return;
+  }
+  try {
+    const r = await fetch(`${sbUrl}${ORDERS_VAULT_PATH}`, {
+      headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` },
+      signal: AbortSignal.timeout(6000)
+    });
+    const current = r.ok ? await r.json() : { deposits: [] };
+    const list = Array.isArray(current?.deposits) ? current.deposits : [];
+    const next = {
+      deposits: [entry, ...list].slice(0, 200),
+      updatedAt: new Date().toISOString()
+    };
+    await fetch(`${sbUrl}${ORDERS_VAULT_PATH}`, {
+      method: 'POST',
+      headers: {
+        apikey: sbKey,
+        Authorization: `Bearer ${sbKey}`,
+        'Content-Type': 'application/json',
+        'x-upsert': 'true'
+      },
+      body: JSON.stringify(next),
+      signal: AbortSignal.timeout(6000)
+    });
+  } catch {
+    // Non-blocking fallback
   }
 }
 
@@ -52,6 +86,14 @@ export default async function handler(req, res) {
         .status(503)
         .json({ error: 'Clé API pawaPay non configurée.' });
     }
+    if (cfg.mode !== 'production') {
+      return res.status(409).json({
+        mode: 'sandbox',
+        code: 'SANDBOX_KEY_ONLY',
+        error:
+          'Clé pawaPay Sandbox (Test) active : pawaPay Sandbox n’envoie aucun Push PIN sur les téléphones réels. Pour activer les vrais paiements Mobile Money avec code PIN, connectez votre clé API Production (Live) dans Gestion → Entrées & Sorties.'
+      });
+    }
     const result = await createDeposit(cfg, {
       amount,
       currency,
@@ -64,11 +106,21 @@ export default async function handler(req, res) {
         status: 'REJECTED'
       });
     }
+    await savePendingDeposit({
+      depositId: result.id,
+      expectedAmount: amount,
+      currency,
+      correspondent,
+      phoneMasked: `+${phone.slice(0, 5)}•••${phone.slice(-2)}`,
+      status: 'ACCEPTED',
+      verified: false,
+      createdAt: new Date().toISOString()
+    });
     return res.status(200).json({
       depositId: result.id,
       status: result.status,
       correspondent,
-      mode: cfg.mode
+      mode: 'production'
     });
   } catch (err) {
     return res.status(502).json({

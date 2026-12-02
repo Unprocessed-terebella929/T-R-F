@@ -78,7 +78,7 @@ export function PawaPayCheckout({ total, onSuccessOrder }) {
   const [phone, setPhone] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [statusMsg, setStatusMsg] = useState('');
-  const [apiMode, setApiMode] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
   const [depositId, setDepositId] = useState('');
   const [busy, setBusy] = useState(false);
   const pollTimer = useRef(null);
@@ -92,13 +92,14 @@ export function PawaPayCheckout({ total, onSuccessOrder }) {
 
   useEffect(() => () => stopPolling(), []);
 
-  const verifyOnce = async (id, currentOp, currentMode) => {
+  const verifyOnce = async (id, currentOp) => {
     try {
       const res = await checkPawaPayStatus(id);
-      if (res.status === 'COMPLETED') {
+      if (res.verified === true && res.status === 'COMPLETED' && res.pinConfirmed) {
         stopPolling();
         setBusy(false);
-        setStatusMsg('Paiement confirmé par pawaPay. Commande validée ✓');
+        setErrorMsg('');
+        setStatusMsg('Code PIN confirmé par votre opérateur. Paiement validé ✓');
         onSuccessOrder({
           paymentMethod: `pawaPay (${currentOp.toUpperCase()})`,
           depositId: id
@@ -108,19 +109,22 @@ export function PawaPayCheckout({ total, onSuccessOrder }) {
       if (res.status === 'FAILED' || res.status === 'REJECTED') {
         stopPolling();
         setBusy(false);
-        setStatusMsg(
-          `Paiement refusé : ${res.failureReason || 'Opération annulée sur le mobile.'}`
+        setStatusMsg('');
+        setErrorMsg(
+          `Paiement non validé : ${res.failureReason || 'Code PIN refusé ou opération annulée sur le mobile.'}`
         );
         return true;
       }
-      const modeHint =
-        (res.mode || currentMode) === 'sandbox'
-          ? 'Validation automatique pawaPay Sandbox en cours...'
-          : 'En attente de votre code PIN Mobile Money sur votre téléphone...';
-      setStatusMsg(`${modeHint} (${res.status})`);
+      setStatusMsg(
+        `En attente de votre code PIN Mobile Money sur votre téléphone… (${res.status || 'EN COURS'})`
+      );
       return false;
-    } catch {
-      return false;
+    } catch (err) {
+      stopPolling();
+      setBusy(false);
+      setStatusMsg('');
+      setErrorMsg(err?.message || 'Vérification interrompue.');
+      return true;
     }
   };
 
@@ -132,7 +136,8 @@ export function PawaPayCheckout({ total, onSuccessOrder }) {
     stopPolling();
     setBusy(true);
     setDepositId('');
-    setStatusMsg('Initialisation sécurisée auprès de pawaPay...');
+    setErrorMsg('');
+    setStatusMsg('Envoi de la demande vers votre opérateur Mobile Money...');
     try {
       const res = await initiatePawaPayDeposit({
         operator,
@@ -141,38 +146,35 @@ export function PawaPayCheckout({ total, onSuccessOrder }) {
         currency
       });
       setDepositId(res.depositId);
-      setApiMode(res.mode || '');
-      const initialHint =
-        res.mode === 'sandbox'
-          ? 'Clé pawaPay Sandbox détectée : confirmation automatique en cours (aucun Push GSM réel n’est envoyé sur la SIM en mode test)...'
-          : 'Push USSD envoyé sur votre téléphone. Saisissez votre code PIN Mobile Money...';
-      setStatusMsg(initialHint);
+      setStatusMsg(
+        'Notification envoyée sur votre téléphone. Saisissez votre code PIN Mobile Money pour confirmer — la commande ne sera validée qu’après confirmation réelle.'
+      );
 
       let attempts = 0;
       pollTimer.current = window.setInterval(async () => {
         attempts += 1;
-        const done = await verifyOnce(res.depositId, operator, res.mode);
-        if (!done && attempts >= 24) {
+        const done = await verifyOnce(res.depositId, operator);
+        if (!done && attempts >= 36) {
           stopPolling();
           setBusy(false);
-          setStatusMsg(
-            'Délai d’attente écoulé. Cliquez sur « Vérifier maintenant » si vous avez validé votre PIN.'
+          setStatusMsg('');
+          setErrorMsg(
+            'Aucun code PIN confirmé dans le délai imparti. Aucune commande n’a été validée.'
           );
         }
-      }, 2200);
+      }, 2500);
     } catch (err) {
       setBusy(false);
-      setStatusMsg(err.message);
+      setStatusMsg('');
+      setErrorMsg(err.message);
     }
   };
 
-  const handleManualVerify = async () => {
-    if (!depositId) {
-      return;
-    }
-    setBusy(true);
-    await verifyOnce(depositId, operator, apiMode);
+  const handleCancelWait = () => {
+    stopPolling();
     setBusy(false);
+    setStatusMsg('');
+    setErrorMsg('Attente interrompue. Aucune commande n’a été validée.');
   };
 
   return (
@@ -199,21 +201,26 @@ export function PawaPayCheckout({ total, onSuccessOrder }) {
       />
       <button type="submit" disabled={busy} className={PAY_BTN_CLS}>
         {busy
-          ? 'Synchronisation pawaPay en direct...'
+          ? 'En attente de validation PIN sur votre mobile...'
           : `Payer ${total} ${currency} via pawaPay`}
       </button>
-      {depositId && !busy && (
+      {busy && depositId && (
         <button
           type="button"
-          onClick={handleManualVerify}
-          className="w-full py-2 min-h-[38px] rounded-xl text-xs font-medium btn-vintage-ghost"
+          onClick={handleCancelWait}
+          className="w-full py-2 min-h-[36px] rounded-xl text-[11px] font-medium btn-vintage-ghost"
         >
-          Vérifier maintenant ({depositId.slice(0, 8)}...)
+          Annuler l’attente
         </button>
       )}
       {statusMsg && (
         <p className="text-[11px] text-center font-medium text-[#1C1914] bg-[#F4EFE4] p-2.5 rounded-xl border border-[#4E4634]/15 leading-relaxed">
           {statusMsg}
+        </p>
+      )}
+      {errorMsg && (
+        <p className="text-[11px] text-center font-medium text-[#7A1F1F] bg-[#FAF0EE] p-2.5 rounded-xl border border-[#7A1F1F]/20 leading-relaxed">
+          {errorMsg}
         </p>
       )}
     </form>

@@ -152,7 +152,7 @@ function DesktopNav({ activeTab, onChangeTab }) {
   return (
     <nav
       aria-label="Navigation principale"
-      className="hidden md:flex items-center gap-1.5 shrink-0"
+      className="hidden lg:flex items-center gap-1.5 shrink-0"
     >
       {NAV_TABS.map((tab) => {
         const cls =
@@ -178,29 +178,36 @@ function DesktopNav({ activeTab, onChangeTab }) {
   );
 }
 
-function MobileNav({ activeTab, onChangeTab }) {
+function MobileTabletBottomNav({ activeTab, onChangeTab, hidden }) {
+  const slideCls = hidden ? 'mobile-bottom-dock-hidden' : '';
+
   return (
     <nav
-      aria-label="Navigation mobile"
-      className="md:hidden border-t border-[#4E4634]/10 px-2 py-1.5 grid grid-cols-4 gap-1"
+      aria-label="Navigation mobile et tablette"
+      className={`mobile-bottom-dock lg:hidden ${slideCls}`}
     >
-      {NAV_TABS.map((tab) => {
-        const cls = activeTab === tab.id ? 'btn-limewood' : 'text-[#4E4634]';
-        return (
-          <a
-            key={tab.id}
-            href={tabHref(tab.id)}
-            aria-current={activeTab === tab.id ? 'page' : undefined}
-            onClick={(e) => {
-              e.preventDefault();
-              onChangeTab(tab.id);
-            }}
-            className={`px-1 py-1.5 rounded-full text-[10.5px] font-medium text-center truncate ${cls}`}
-          >
-            {tab.label}
-          </a>
-        );
-      })}
+      <div className="grid grid-cols-4 gap-1">
+        {NAV_TABS.map((tab) => {
+          const active = activeTab === tab.id;
+          const tabCls = active
+            ? 'mobile-dock-tab-active'
+            : 'mobile-dock-tab-idle';
+          return (
+            <a
+              key={tab.id}
+              href={tabHref(tab.id)}
+              aria-current={active ? 'page' : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                onChangeTab(tab.id);
+              }}
+              className={`mobile-dock-tab ${tabCls}`}
+            >
+              {tab.label}
+            </a>
+          );
+        })}
+      </div>
     </nav>
   );
 }
@@ -282,8 +289,12 @@ export function Header({
             </button>
           </div>
         </div>
-        <MobileNav activeTab={activeTab} onChangeTab={onChangeTab} />
       </header>
+      <MobileTabletBottomNav
+        activeTab={activeTab}
+        onChangeTab={onChangeTab}
+        hidden={hidden}
+      />
     </>
   );
 }
