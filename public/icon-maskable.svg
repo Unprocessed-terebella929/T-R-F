@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="trfBgM" cx="50%" cy="32%" r="72%">
+      <stop offset="0%" stop-color="#FAF7F0"/>
+      <stop offset="68%" stop-color="#F4EFE4"/>
+      <stop offset="100%" stop-color="#E6DDD0"/>
+    </radialGradient>
+    <linearGradient id="trfTInkM" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#1C1914"/>
+      <stop offset="48%" stop-color="#332C21"/>
+      <stop offset="100%" stop-color="#14110D"/>
+    </linearGradient>
+    <radialGradient id="trfGoldDotM" cx="38%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#EADAB2"/>
+      <stop offset="55%" stop-color="#C2B088"/>
+      <stop offset="100%" stop-color="#8F7B53"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Fond plein carré pour masque adaptatif Android / iOS / Desktop -->
+  <rect width="512" height="512" fill="url(#trfBgM)"/>
+
+  <!-- Grand « T » centré dans la zone de sécurité (68 % central) -->
+  <g transform="translate(66, 66) scale(0.742)">
+    <path
+      d="M 78 134
+         C 122 110, 174 102, 212 82
+         C 202 96, 196 105, 200 112
+         C 224 111, 240 99, 256 76
+         C 272 99, 288 111, 312 112
+         C 316 105, 310 96, 300 82
+         C 338 102, 390 110, 434 134
+         C 394 146, 356 150, 326 150
+         C 336 160, 342 169, 345 178
+         C 322 166, 298 159, 282 165
+         C 276 169, 274 176, 282 184
+         C 272 212, 272 252, 282 288
+         C 286 304, 286 320, 280 328
+         C 274 323, 270 314, 267 306
+         C 266 328, 269 348, 274 362
+         C 279 354, 282 346, 285 338
+         C 287 372, 272 406, 262 432
+         C 258 442, 257 448, 256 454
+         C 255 448, 254 442, 250 432
+         C 240 406, 225 372, 227 338
+         C 230 346, 233 354, 238 362
+         C 243 348, 246 328, 245 306
+         C 242 314, 238 323, 232 328
+         C 226 320, 226 304, 230 288
+         C 240 252, 240 212, 230 184
+         C 238 176, 236 169, 230 165
+         C 214 159, 190 166, 167 178
+         C 170 169, 176 160, 186 150
+         C 156 150, 118 146, 78 134 Z"
+      fill="url(#trfTInkM)"
+    />
+    <circle cx="344" cy="368" r="24" fill="url(#trfGoldDotM)"/>
+    <circle cx="337" cy="361" r="6.5" fill="#FAF7F0" opacity="0.88"/>
+  </g>
+</svg>
