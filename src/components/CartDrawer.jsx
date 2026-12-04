@@ -1,4 +1,4 @@
-import { PawaPayCheckout } from './PawaPayCheckout.jsx';
+import { SasPayCheckout } from './SasPayCheckout.jsx';
 import { CloseIcon, TrashIcon } from './Icons.jsx';
 
 const BACKDROP_CLS =
@@ -58,7 +58,7 @@ function CartSummary({ total, onCheckout }) {
         <span>Total</span>
         <span>{total} $</span>
       </div>
-      <PawaPayCheckout total={total} onSuccessOrder={onCheckout} />
+      <SasPayCheckout total={total} onSuccessOrder={onCheckout} />
       <button
         type="button"
         onClick={() => onCheckout({ paymentMethod: 'Paiement à la livraison' })}
