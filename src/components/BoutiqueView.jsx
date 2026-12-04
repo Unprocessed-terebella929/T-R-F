@@ -6,9 +6,9 @@ import { Reveal } from './Reveal.jsx';
 const EMPTY_SLOTS = ['I', 'II', 'III'];
 
 const BANNER_CLS = [
-  'bling-banner rounded-2xl border border-[#4E4634]/15 bg-[#FAF7F0]/90',
-  'px-4 sm:px-5 lg:px-6 py-4 sm:py-5',
-  'flex flex-col md:flex-row md:items-end justify-between gap-4'
+  'bling-banner rounded-2xl border border-[#4E4634]/15 bg-[#FAF7F0]/88',
+  'px-3.5 sm:px-5 lg:px-6 py-3.5 sm:py-4 lg:py-5',
+  'flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4'
 ].join(' ');
 const SEARCH_INPUT_CLS = [
   'w-full pl-8 pr-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-[36px]',
@@ -37,7 +37,7 @@ const EMPTY_BAR_CLS = [
   'border-y border-[#4E4634]/15 py-2.5 px-1'
 ].join(' ');
 const ADD_BTN_CLS = [
-  'min-w-[40px] min-h-[40px] flex items-center justify-center',
+  'min-w-[34px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] flex items-center justify-center',
   'rounded-full btn-limewood shrink-0'
 ].join(' ');
 const SEARCH_ICON_CLS = [
@@ -57,7 +57,7 @@ const PILL_BASE_CLS = [
   'text-xs font-medium whitespace-nowrap shrink-0'
 ].join(' ');
 const GRID_CLS =
-  'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4 sm:gap-5';
+  'grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-4 lg:gap-5';
 
 function updateSpotlight(event) {
   const rect = event.currentTarget.getBoundingClientRect();
@@ -211,15 +211,17 @@ function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
             className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
           />
         </button>
-        <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between gap-2.5">
+        <div className="p-2.5 sm:p-3.5 lg:p-4 flex-1 flex flex-col justify-between gap-2">
           <div className="space-y-1 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[10px] uppercase tracking-[0.16em] text-[#665E4E]">
+            <div className="flex items-center justify-between gap-1.5">
+              <p className="text-[9px] sm:text-[10px] uppercase tracking-[0.14em] text-[#665E4E] truncate">
                 {item.category}
               </p>
-              <p className="text-xs font-bold text-[#1C1914]">{priceLabel}</p>
+              <p className="text-[11px] sm:text-xs font-bold text-[#1C1914] shrink-0">
+                {priceLabel}
+              </p>
             </div>
-            <h3 className="font-display text-lg text-[#1C1914] truncate">
+            <h3 className="font-display text-sm sm:text-base lg:text-lg text-[#1C1914] leading-snug truncate">
               {item.title}
             </h3>
             {item.description && (

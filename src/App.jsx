@@ -23,12 +23,13 @@ import {
   parseLocationRoute,
   syncCatalogJsonLd
 } from './seo/seoManager.js';
+import { useAtmosphericMotion } from './hooks/useAtmosphericMotion.js';
 
 const TAB_ORDER = NAV_TABS.map((t) => t.id);
-const SCROLL_TOP_PX = 260;
-const SCROLL_HIDE_START_PX = 140;
-const SCROLL_DELTA_DOWN = 14;
-const SCROLL_DELTA_UP = -6;
+const SCROLL_TOP_PX = 240;
+const SCROLL_IMMERSION_START_PX = 24;
+const SCROLL_DELTA_HIDE = 5;
+const SCROLL_DELTA_REVEAL = -18;
 const SWIPE_MIN_PX = 54;
 const SWIPE_AXIS_RATIO = 1.35;
 const SWIPE_COOLDOWN_MS = 160;
@@ -36,11 +37,11 @@ const ORDER_CODE_MIN = 1000;
 const ORDER_CODE_SPAN = 9000;
 const MAX_SIGNATURES = 50;
 const SWIPE_IGNORE_SEL =
-  'input, select, textarea, button, a, label, .no-scrollbar, [role="dialog"]';
+  'input, select, textarea, button, a, label, canvas, [data-no-swipe="true"], .no-scrollbar, [role="dialog"]';
 
 const SHELL_WIDTH =
-  'max-w-6xl xl:max-w-7xl 2xl:max-w-[1440px] mx-auto px-3.5 sm:px-6 lg:px-8';
-const MAIN_CLS = `flex-1 w-full ${SHELL_WIDTH} py-5 sm:py-7 lg:py-9`;
+  'max-w-6xl xl:max-w-7xl 2xl:max-w-[1520px] mx-auto px-3 sm:px-6 lg:px-8';
+const MAIN_CLS = `relative z-10 flex-1 w-full ${SHELL_WIDTH} py-4 sm:py-6 lg:py-8`;
 const FOOTER_CLS = [
   'border-t border-[#4E4634]/15 py-5 text-center',
   'pb-[max(5.25rem,calc(env(safe-area-inset-bottom)+4.5rem))] lg:pb-6'
@@ -304,12 +305,15 @@ function useScrollChrome() {
     const onScroll = () => {
       const y = Math.max(0, window.scrollY);
       const delta = y - lastY.current;
+      const docMax =
+        document.documentElement.scrollHeight - window.innerHeight;
+      const nearBottom = docMax > 120 && y >= docMax - 24;
       setShowTop(y > SCROLL_TOP_PX);
-      if (y <= SCROLL_HIDE_START_PX) {
+      if (y <= SCROLL_IMMERSION_START_PX || nearBottom) {
         setChromeHidden(false);
-      } else if (delta > SCROLL_DELTA_DOWN) {
+      } else if (delta > SCROLL_DELTA_HIDE) {
         setChromeHidden(true);
-      } else if (delta < SCROLL_DELTA_UP) {
+      } else if (delta < SCROLL_DELTA_REVEAL) {
         setChromeHidden(false);
       }
       lastY.current = y;
@@ -502,24 +506,37 @@ export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const { importOpen, openPrivatePanel, closePrivatePanel } = useImportModal();
   const nav = useAppNavigation(cartOpen, importOpen);
+  const glowDissolved = useAtmosphericMotion();
 
   useEffect(() => {
     syncCatalogJsonLd(store.products);
   }, [store.products]);
 
+  const dissolvedCls = glowDissolved ? 'is-dissolved' : '';
+
   return (
     <div
-      className="min-h-[100dvh] vintage-sand-bg flex flex-col"
+      className="relative min-h-[100dvh] vintage-sand-bg flex flex-col"
       onTouchStart={nav.handleTouchStart}
       onTouchEnd={nav.handleTouchEnd}
     >
-      <div className="viewport-relief-frame" aria-hidden="true" />
+      <div
+        className={`ambient-glow-layer ${dissolvedCls}`}
+        aria-hidden="true"
+      >
+        <span className="ambient-glow-left" />
+        <span className="ambient-glow-right" />
+      </div>
+      <div
+        className={`viewport-relief-frame ${dissolvedCls}`}
+        aria-hidden="true"
+      />
       <Header
         activeTab={nav.activeTab}
         onChangeTab={nav.switchTab}
         cartCount={store.cart.length}
         onOpenCart={() => setCartOpen(true)}
-        hidden={nav.chromeHidden}
+        dockHidden={nav.chromeHidden}
       />
       <main className={MAIN_CLS}>
         <div key={nav.activeTab} className="animate-tab-enter">

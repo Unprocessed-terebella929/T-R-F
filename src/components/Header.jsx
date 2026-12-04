@@ -1,8 +1,5 @@
-import { useEffect, useState } from 'react';
 import { BRAND_SLOGAN, COCKPIT_URL, NAV_TABS } from '../data/storeCatalog.js';
 import { ArrowOutIcon, BagIcon } from './Icons.jsx';
-
-const SCROLL_SHADOW_PX = 12;
 
 /* Tracé sculptural Tribal × Gothique fidèle à l'inspiration :
  * aile gauche en arc concave + pic central + fût en dague à épines
@@ -42,28 +39,29 @@ const GOTHIC_TRIBAL_T_PATH = [
 ].join(' ');
 
 const LOGO_SVG_CLS = [
-  'self-start h-7 min-[360px]:h-8 sm:h-10 lg:h-11',
+  'self-start h-7 min-[380px]:h-8 sm:h-9 lg:h-10',
   'w-auto select-none overflow-visible'
 ].join(' ');
 const SLOGAN_CLS = [
-  'text-[8.5px] min-[360px]:text-[9px] sm:text-[10px]',
-  'tracking-[0.12em] sm:tracking-[0.2em] uppercase',
+  'text-[8px] min-[380px]:text-[8.5px] sm:text-[9.5px]',
+  'tracking-[0.14em] sm:tracking-[0.2em] uppercase',
   'text-[#665E4E] pl-0.5 flex items-center gap-1.5 truncate'
 ].join(' ');
+
+/* En-tête en flux naturel (zéro sticky) : disparaît naturellement dès le début du scroll
+ * afin de laisser 100 % de l'écran libre aux articles de la vitrine. */
 const HEADER_BASE_CLS = [
-  'site-header sticky top-0 z-30 pt-[env(safe-area-inset-top)]',
-  'border-b border-[#4E4634]/15 bg-[#F4EFE4]/92 backdrop-blur-md',
-  'transition-[transform,box-shadow,opacity] duration-300 ease-out',
-  'will-change-transform'
+  'site-header relative z-10 pt-[env(safe-area-inset-top)]',
+  'border-b border-[#4E4634]/12 bg-transparent'
 ].join(' ');
 const BAR_ROW_CLS = [
-  'max-w-6xl xl:max-w-7xl 2xl:max-w-[1440px] mx-auto',
-  'px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3',
+  'max-w-6xl xl:max-w-7xl 2xl:max-w-[1520px] mx-auto',
+  'px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5',
   'flex items-center justify-between gap-2 sm:gap-3'
 ].join(' ');
 const CART_BTN_CLS = [
   'inline-flex items-center justify-center gap-1.5',
-  'px-2.5 min-[360px]:px-3 sm:px-3.5 py-2 min-h-[38px]',
+  'px-2.5 sm:px-3.5 py-1.5 sm:py-2 min-h-[36px]',
   'rounded-full text-[11px] sm:text-xs font-medium btn-limewood'
 ].join(' ');
 const BADGE_CLS = [
@@ -71,7 +69,7 @@ const BADGE_CLS = [
   'text-[#1C1914] text-[10px] font-bold animate-sparkle'
 ].join(' ');
 const COCKPIT_CLS = [
-  'hidden sm:inline-flex items-center gap-1 px-3 py-2',
+  'hidden sm:inline-flex items-center gap-1 px-3 py-1.5 min-h-[36px]',
   'rounded-full text-[11px] font-medium btn-vintage-ghost'
 ].join(' ');
 
@@ -212,66 +210,30 @@ function MobileTabletBottomNav({ activeTab, onChangeTab, hidden }) {
   );
 }
 
-function useScrollProgress() {
-  const [scrolled, setScrolled] = useState(false);
-  const [progress, setProgress] = useState(0);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const y = window.scrollY;
-      setScrolled(y > SCROLL_SHADOW_PX);
-      const max = document.documentElement.scrollHeight - window.innerHeight;
-      const pct = max > 0 ? Math.min(100, Math.max(0, (y / max) * 100)) : 0;
-      setProgress(pct);
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
-  return { scrolled, progress };
-}
-
 export function Header({
   activeTab,
   onChangeTab,
   cartCount,
   onOpenCart,
-  hidden
+  dockHidden
 }) {
-  const { scrolled, progress } = useScrollProgress();
-  const shadow = scrolled ? 'shadow-md shadow-[#1C1914]/8' : '';
-  const visibility = hidden
-    ? '-translate-y-full pointer-events-none'
-    : 'translate-y-0';
-
   return (
     <>
-      <div className="fixed top-0 left-0 right-0 z-40 h-[2px] bg-[#4E4634]/10 pointer-events-none">
-        <div
-          className="h-full scroll-progress-gold transition-[width] duration-150"
-          style={{ width: `${progress}%` }}
-        />
-      </div>
-      <header className={`${HEADER_BASE_CLS} ${shadow} ${visibility}`}>
+      <header className={HEADER_BASE_CLS}>
         <div className={BAR_ROW_CLS}>
-          <a
-            href="/"
-            onClick={(e) => {
-              e.preventDefault();
-              onChangeTab('boutique');
-            }}
+          <button
+            type="button"
+            onClick={() => onChangeTab('boutique')}
             className="text-left focus:outline-none min-w-0 shrink"
-            aria-label="Accueil Ta référence.com"
           >
             <BrandLogo />
-          </a>
+          </button>
           <DesktopNav activeTab={activeTab} onChangeTab={onChangeTab} />
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <a
               href={COCKPIT_URL}
               target="_blank"
-              rel="nofollow noopener noreferrer"
+              rel="noopener noreferrer"
               className={COCKPIT_CLS}
             >
               <span>Gestion</span>
@@ -293,7 +255,7 @@ export function Header({
       <MobileTabletBottomNav
         activeTab={activeTab}
         onChangeTab={onChangeTab}
-        hidden={hidden}
+        hidden={dockHidden}
       />
     </>
   );
