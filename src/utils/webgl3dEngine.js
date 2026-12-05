@@ -1,42 +1,47 @@
 import {
-  GRID_X,
-  GRID_Y,
+  QUALITY_PROFILES,
   buildModelView,
   mat4Multiply,
   mat4Perspective
 } from './webgl3dShaders.js';
 
+const ASPECT_W = 0.82;
+const ASPECT_H = 1.04;
+const BASE_THICKNESS = 0.045;
+const BACK_RELIEF_RATIO = 0.72;
+const FOV_DEGREES = 38;
+const NEAR_CLIP = 0.1;
+const FAR_CLIP = 25;
+
 function sampleCornerBg(data, w, h) {
-  const corners = [
-    0,
-    (w - 1) * 4,
-    (h - 1) * w * 4,
-    ((h - 1) * w + (w - 1)) * 4
-  ];
-  let bgR = 0;
-  let bgG = 0;
-  let bgB = 0;
-  for (const idx of corners) {
-    bgR += data[idx];
-    bgG += data[idx + 1];
-    bgB += data[idx + 2];
-  }
-  return { bgR: bgR / 4, bgG: bgG / 4, bgB: bgB / 4 };
+  const corners = [0, (w - 1) * 4, (h - 1) * w * 4, (h * w - 1) * 4];
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  corners.forEach((idx) => {
+    r += data[idx];
+    g += data[idx + 1];
+    b += data[idx + 2];
+  });
+  return { r: r / 4, g: g / 4, b: b / 4 };
 }
 
-function buildRawDepth(data, w, h, bg) {
+function buildRawDepth(data, dims, bg) {
+  const { w, h } = dims;
   const raw = new Float32Array(w * h);
   for (let y = 0; y < h; y += 1) {
-    const domeY = Math.sin((y / (h - 1)) * Math.PI);
+    const ny = (y / (h - 1)) * 2 - 1;
+    const domeY = Math.max(0, 1 - ny * ny);
     for (let x = 0; x < w; x += 1) {
-      const domeX = Math.sin((x / (w - 1)) * Math.PI);
-      const i = (y * w + x) * 4;
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-      const a = data[i + 3] / 255;
+      const nx = (x / (w - 1)) * 2 - 1;
+      const domeX = Math.max(0, 1 - nx * nx);
+      const idx = (y * w + x) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const a = data[idx + 3] / 255;
       const distBg =
-        Math.hypot(r - bg.bgR, g - bg.bgG, b - bg.bgB) / 441.67;
+        Math.hypot(r - bg.r, g - bg.g, b - bg.b) / (255 * Math.SQRT2);
       const fgMask = Math.min(1, Math.max(0.18, distBg * 2.4)) * a;
       const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
       const dome = Math.pow(Math.max(0, domeX * domeY), 0.58);
@@ -66,7 +71,8 @@ function averageNeighbors(grid, x, y) {
   return sum / cnt;
 }
 
-function blurDepthPass(src, dst, w, h) {
+function blurDepthPass(src, dst, dims) {
+  const { w, h } = dims;
   const grid = { src, w, h };
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
@@ -75,38 +81,34 @@ function blurDepthPass(src, dst, w, h) {
   }
 }
 
-/* Calcule une carte de relief 3D (Heightmap) à partir des pixels de l'image. */
-export function computeDepthMap(img) {
+export function computeDepthMap(img, profile) {
+  const w = profile.gridX + 1;
+  const h = profile.gridY + 1;
   const canvas = document.createElement('canvas');
-  canvas.width = GRID_X + 1;
-  canvas.height = GRID_Y + 1;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext('2d');
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const w = canvas.width;
-  const h = canvas.height;
-
-  const bg = sampleCornerBg(data, w, h);
-  const raw = buildRawDepth(data, w, h, bg);
+  ctx.drawImage(img, 0, 0, w, h);
+  const { data } = ctx.getImageData(0, 0, w, h);
+  const dims = { w, h };
+  const raw = buildRawDepth(data, dims, sampleCornerBg(data, w, h));
   const smooth = new Float32Array(w * h);
-  blurDepthPass(raw, smooth, w, h);
-  blurDepthPass(smooth, raw, w, h);
+  blurDepthPass(raw, smooth, dims);
+  blurDepthPass(smooth, raw, dims);
   return raw;
 }
 
 function pushFaceVertices(mesh, grid, opts) {
   const { positions, uvs } = mesh;
   const { depthMap, w, h } = grid;
-  const aspectW = 0.82;
-  const aspectH = 1.04;
-  const baseThick = 0.045;
   for (let y = 0; y < h; y += 1) {
     const v = y / (h - 1);
-    const py = (0.5 - v) * 2 * aspectH;
+    const py = (0.5 - v) * 2 * ASPECT_H;
     for (let x = 0; x < w; x += 1) {
       const u = x / (w - 1);
-      const px = (u - 0.5) * 2 * aspectW;
-      const pz = opts.zSign * (baseThick + depthMap[y * w + x] * opts.scaleZ);
+      const px = (u - 0.5) * 2 * ASPECT_W;
+      const pz =
+        opts.zSign * (BASE_THICKNESS + depthMap[y * w + x] * opts.scaleZ);
       positions.push(px, py, pz);
       uvs.push(opts.flipU ? 1 - u : u, v);
     }
@@ -131,35 +133,23 @@ function pushFaceTriangles(indices, grid, face) {
   }
 }
 
-function pushHorizontalEdges(indices, w, h, backOffset) {
+function pushSideEdges(indices, grid, backOffset) {
+  const { w, h } = grid;
   for (let x = 0; x < w - 1; x += 1) {
     const tf0 = x;
     const tf1 = x + 1;
-    const tb0 = backOffset + x;
-    const tb1 = backOffset + x + 1;
-    indices.push(tf0, tf1, tb0, tf1, tb1, tb0);
-
+    indices.push(tf0, tf1, backOffset + tf0, tf1, backOffset + tf1, backOffset + tf0);
     const bf0 = (h - 1) * w + x;
     const bf1 = bf0 + 1;
-    const bb0 = backOffset + bf0;
-    const bb1 = backOffset + bf1;
-    indices.push(bf0, bb0, bf1, bf1, bb0, bb1);
+    indices.push(bf0, backOffset + bf0, bf1, bf1, backOffset + bf0, backOffset + bf1);
   }
-}
-
-function pushVerticalEdges(indices, w, h, backOffset) {
   for (let y = 0; y < h - 1; y += 1) {
     const lf0 = y * w;
     const lf1 = (y + 1) * w;
-    const lb0 = backOffset + lf0;
-    const lb1 = backOffset + lf1;
-    indices.push(lf0, lb0, lf1, lf1, lb0, lb1);
-
+    indices.push(lf0, backOffset + lf0, lf1, lf1, backOffset + lf0, backOffset + lf1);
     const rf0 = y * w + (w - 1);
     const rf1 = (y + 1) * w + (w - 1);
-    const rb0 = backOffset + rf0;
-    const rb1 = backOffset + rf1;
-    indices.push(rf0, rf1, rb0, rf1, rb1, rb0);
+    indices.push(rf0, rf1, backOffset + rf0, rf1, backOffset + rf1, backOffset + rf0);
   }
 }
 
@@ -195,8 +185,7 @@ function computeVertexNormals(positions, indices) {
     });
   }
   for (let i = 0; i < normals.length; i += 3) {
-    const len =
-      Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1;
+    const len = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1;
     normals[i] /= len;
     normals[i + 1] /= len;
     normals[i + 2] /= len;
@@ -204,33 +193,26 @@ function computeVertexNormals(positions, indices) {
   return normals;
 }
 
-/* Construit un solide 3D fermé (face avant sculptée + dos sculpté + tranche 3D). */
-export function buildSculptedSolid(depthMap, reliefStrength) {
-  const w = GRID_X + 1;
-  const h = GRID_Y + 1;
-  const maxRelief = 0.28 * reliefStrength;
+export function buildSculptedSolid(depthMap, reliefStrength, profile) {
+  const w = profile.gridX + 1;
+  const h = profile.gridY + 1;
+  const maxRelief = profile.reliefScale * reliefStrength;
   const mesh = { positions: [], uvs: [] };
   const grid = { depthMap, w, h };
   const indices = [];
 
-  pushFaceVertices(mesh, grid, {
-    zSign: 1,
-    scaleZ: maxRelief,
-    flipU: false
-  });
+  pushFaceVertices(mesh, grid, { zSign: 1, scaleZ: maxRelief, flipU: false });
   pushFaceVertices(mesh, grid, {
     zSign: -1,
-    scaleZ: maxRelief * 0.72,
+    scaleZ: maxRelief * BACK_RELIEF_RATIO,
     flipU: true
   });
 
   const backOffset = w * h;
   pushFaceTriangles(indices, grid, { offset: 0, flip: false });
   pushFaceTriangles(indices, grid, { offset: backOffset, flip: true });
-
   const edgeStartIndex = indices.length;
-  pushHorizontalEdges(indices, w, h, backOffset);
-  pushVerticalEdges(indices, w, h, backOffset);
+  pushSideEdges(indices, grid, backOffset);
 
   return {
     positions: new Float32Array(mesh.positions),
@@ -267,12 +249,15 @@ export function getProgramLocations(gl, prog) {
     uTexA: gl.getUniformLocation(prog, 'uTexA'),
     uTexB: gl.getUniformLocation(prog, 'uTexB'),
     uBlend: gl.getUniformLocation(prog, 'uBlend'),
-    uIsEdge: gl.getUniformLocation(prog, 'uIsEdge')
+    uIsEdge: gl.getUniformLocation(prog, 'uIsEdge'),
+    uLightPreset: gl.getUniformLocation(prog, 'uLightPreset'),
+    uQuality: gl.getUniformLocation(prog, 'uQuality'),
+    uTime: gl.getUniformLocation(prog, 'uTime')
   };
 }
 
 function updateMotionState(st, props) {
-  const { spinMode, autoRotate } = props;
+  const { spinMode, autoRotate, speed } = props;
   if (st.dragging) {
     if (spinMode === '180') {
       st.yaw = Math.max(-1.57, Math.min(1.57, st.yaw));
@@ -287,10 +272,11 @@ function updateMotionState(st, props) {
   if (!autoRotate) {
     return;
   }
-  st.time += 0.016;
+  const pace = speed || 1;
+  st.time += 0.016 * pace;
   if (spinMode === '360') {
-    st.yaw += 0.012;
-    st.pitch = 0.09 + Math.sin(st.time * 0.7) * 0.05;
+    st.yaw += 0.011 * pace;
+    st.pitch = 0.09 + Math.sin(st.time * 0.7) * 0.06;
     return;
   }
   st.yaw = Math.sin(st.time * 0.65) * 1.48;
@@ -313,20 +299,17 @@ function bindMeshAttributes(gl, locs, buffers) {
   gl.bindBuffer(gl.ARRAY_BUFFER, buffers.posBuf);
   gl.enableVertexAttribArray(locs.aPos);
   gl.vertexAttribPointer(locs.aPos, 3, gl.FLOAT, false, 0, 0);
-
   gl.bindBuffer(gl.ARRAY_BUFFER, buffers.normBuf);
   gl.enableVertexAttribArray(locs.aNorm);
   gl.vertexAttribPointer(locs.aNorm, 3, gl.FLOAT, false, 0, 0);
-
   gl.bindBuffer(gl.ARRAY_BUFFER, buffers.uvBuf);
   gl.enableVertexAttribArray(locs.aUv);
   gl.vertexAttribPointer(locs.aUv, 2, gl.FLOAT, false, 0, 0);
-
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.idxBuf);
 }
 
-function syncCanvasSize(canvas) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+function syncCanvasSize(canvas, maxDpr) {
+  const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
   const cw = Math.max(1, Math.floor(canvas.clientWidth * dpr));
   const ch = Math.max(1, Math.floor(canvas.clientHeight * dpr));
   if (canvas.width !== cw || canvas.height !== ch) {
@@ -336,20 +319,21 @@ function syncCanvasSize(canvas) {
   return { cw, ch };
 }
 
-function applyFrameTextures(gl, locs, textures, yaw) {
-  const { idxA, idxB, blend } = selectBlendTextures(textures, yaw);
+function applyFrameTextures(gl, locs, texCtx) {
+  const { idxA, idxB, blend } = selectBlendTextures(texCtx.textures, texCtx.yaw);
   gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, textures[idxA]);
+  gl.bindTexture(gl.TEXTURE_2D, texCtx.textures[idxA]);
   gl.uniform1i(locs.uTexA, 0);
   gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D, textures[idxB]);
+  gl.bindTexture(gl.TEXTURE_2D, texCtx.textures[idxB]);
   gl.uniform1i(locs.uTexB, 1);
   gl.uniform1f(locs.uBlend, blend);
 }
 
 export function drawSculptedFrame(ctx) {
   const { gl, canvas, prog, locs, buffers, textures, st, props } = ctx;
-  const { cw, ch } = syncCanvasSize(canvas);
+  const profile = QUALITY_PROFILES[props.quality] || QUALITY_PROFILES.standard;
+  const { cw, ch } = syncCanvasSize(canvas, profile.maxDpr);
   updateMotionState(st, props);
   gl.viewport(0, 0, cw, ch);
   gl.clearColor(0, 0, 0, 0);
@@ -357,11 +341,19 @@ export function drawSculptedFrame(ctx) {
   gl.enable(gl.DEPTH_TEST);
   gl.useProgram(prog);
 
-  const proj = mat4Perspective((38 * Math.PI) / 180, cw / ch, 0.1, 25);
+  const proj = mat4Perspective({
+    fovRad: (FOV_DEGREES * Math.PI) / 180,
+    aspect: cw / ch,
+    near: NEAR_CLIP,
+    far: FAR_CLIP
+  });
   const { mv, normMat } = buildModelView(st.yaw, st.pitch, props.zoom);
   gl.uniformMatrix4fv(locs.uMvp, false, mat4Multiply(proj, mv));
   gl.uniformMatrix3fv(locs.uNormMat, false, normMat);
-  applyFrameTextures(gl, locs, textures, st.yaw);
+  gl.uniform1f(locs.uLightPreset, Number(props.lightPreset || 0));
+  gl.uniform1f(locs.uQuality, props.quality === 'hd' ? 1.0 : 0.0);
+  gl.uniform1f(locs.uTime, st.time);
+  applyFrameTextures(gl, locs, { textures, yaw: st.yaw });
   bindMeshAttributes(gl, locs, buffers);
 
   gl.uniform1f(locs.uIsEdge, 0.0);
@@ -375,10 +367,14 @@ export function drawSculptedFrame(ctx) {
   );
 }
 
-export function cleanupWebGLResources(gl, prog, buffers, textures) {
+export function cleanupWebGLResources(ctx) {
+  const { gl, prog, buffers, textures } = ctx;
   textures.forEach((tex) => gl.deleteTexture(tex));
   if (buffers) {
-    Object.values(buffers).forEach((buf) => gl.deleteBuffer(buf));
+    gl.deleteBuffer(buffers.posBuf);
+    gl.deleteBuffer(buffers.normBuf);
+    gl.deleteBuffer(buffers.uvBuf);
+    gl.deleteBuffer(buffers.idxBuf);
   }
   gl.deleteProgram(prog);
 }
