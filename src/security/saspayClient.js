@@ -20,6 +20,7 @@ export async function initiateSasPayPayment({
   currency,
   email,
   name,
+  description,
   idempotencyKey
 }) {
   const response = await fetch('/api/saspay-pay', {
@@ -32,6 +33,7 @@ export async function initiateSasPayPayment({
       currency,
       email,
       name,
+      description,
       idempotencyKey
     })
   });

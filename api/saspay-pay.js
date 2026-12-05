@@ -57,15 +57,30 @@ export default async function handler(req, res) {
     });
   }
 
-  const email = String(body?.email || '').trim().includes('@')
-    ? String(body.email).trim().slice(0, 80)
-    : 'client@tareference.click';
-  const fullName = String(body?.name || 'Client TaReference')
+  const rawEmail = String(body?.email || '').trim();
+  if (!rawEmail.includes('@') || !rawEmail.includes('.')) {
+    return res.status(400).json({
+      error: 'Veuillez renseigner une adresse e-mail valide pour votre reçu.'
+    });
+  }
+  const email = rawEmail.slice(0, 80);
+
+  const fullName = String(body?.name || '')
     .replace(/[<>]/g, '')
     .trim()
     .slice(0, 60);
+  if (fullName.length < 2) {
+    return res.status(400).json({
+      error: 'Veuillez renseigner votre nom complet.'
+    });
+  }
   const [firstName, ...rest] = fullName.split(/\s+/);
-  const lastName = rest.join(' ') || 'TaReference';
+  const lastName = rest.join(' ') || firstName;
+
+  const description = String(body?.description || 'Commande Ta référence')
+    .replace(/[<>]/g, '')
+    .trim()
+    .slice(0, 120) || 'Commande Ta référence';
 
   try {
     const cfg = await resolveSasPay();
@@ -85,7 +100,7 @@ export default async function handler(req, res) {
           firstName,
           lastName,
           phone: isValidDrcPhone(phone) ? phone : undefined,
-          description: 'Commande Ta référence.com',
+          description,
           returnUrl: 'https://www.tareference.click/?saspay=return'
         })
       : await createSoftpayPayment(cfg, {
@@ -97,7 +112,7 @@ export default async function handler(req, res) {
           email,
           firstName,
           lastName,
-          description: 'Commande Ta référence.com',
+          description,
           idempotencyKey
         });
 

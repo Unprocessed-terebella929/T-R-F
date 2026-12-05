@@ -4,7 +4,7 @@ import { CloseIcon, TrashIcon } from './Icons.jsx';
 const BACKDROP_CLS =
   'fixed inset-0 z-40 bg-[#1C1914]/55 backdrop-blur-sm flex justify-end';
 const ASIDE_CLS = [
-  'w-full sm:max-w-md bg-[#FAF7F0] h-[100dvh] p-4 sm:p-5',
+  'w-full sm:max-w-md bg-[#FAF7F0] h-[100dvh] overflow-y-auto p-4 sm:p-5',
   'pt-[max(1.25rem,env(safe-area-inset-top))]',
   'pb-[max(1.25rem,env(safe-area-inset-bottom))]',
   'flex flex-col justify-between gap-4 shadow-2xl animate-rise'
@@ -51,14 +51,14 @@ function CartItemRow({ item, onRemove }) {
   );
 }
 
-function CartSummary({ total, onCheckout }) {
+function CartSummary({ total, items, onCheckout }) {
   return (
     <div className="pt-4 space-y-2.5 border-t border-[#4E4634]/15 shrink-0">
       <div className="flex justify-between text-sm font-bold">
         <span>Total</span>
         <span>{total} $</span>
       </div>
-      <SasPayCheckout total={total} onSuccessOrder={onCheckout} />
+      <SasPayCheckout total={total} items={items} onSuccessOrder={onCheckout} />
       <button
         type="button"
         onClick={() => onCheckout({ paymentMethod: 'Paiement à la livraison' })}
@@ -118,7 +118,7 @@ export function CartDrawer({ isOpen, items, onClose, onRemove, onCheckout }) {
           )}
         </div>
         {items.length > 0 && (
-          <CartSummary total={total} onCheckout={onCheckout} />
+          <CartSummary total={total} items={items} onCheckout={onCheckout} />
         )}
       </aside>
     </div>
