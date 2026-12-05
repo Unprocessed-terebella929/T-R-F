@@ -65,6 +65,27 @@ function validateCustomer(body) {
   };
 }
 
+function validateAmount(rawAmount, currency) {
+  const amount = Number(rawAmount);
+  const minAllowed = currency === 'USD' ? MIN_USD_AMOUNT : MIN_CDF_AMOUNT;
+  const maxAllowed =
+    currency === 'CDF' ? MAX_USD_AMOUNT * CDF_LIMIT_MULTIPLIER : MAX_USD_AMOUNT;
+  if (!Number.isFinite(amount) || amount < minAllowed || amount > maxAllowed) {
+    return { error: `Montant invalide (minimum ${minAllowed} ${currency}).` };
+  }
+  return { amount };
+}
+
+function validatePhone(rawPhone, isCard) {
+  const phone = normalizeDrcPhone(rawPhone);
+  if (!isCard && !isValidDrcPhone(phone)) {
+    return {
+      error: 'Numéro Mobile Money RDC invalide (ex : 0812345678).'
+    };
+  }
+  return { phone };
+}
+
 function validatePayRequest(body) {
   const currency = body?.currency === 'CDF' ? 'CDF' : 'USD';
   const opKey = String(body?.operator || 'mpesa').toLowerCase();
@@ -72,19 +93,14 @@ function validatePayRequest(body) {
   if (!netInfo) {
     return { error: `Opérateur ${opKey} non disponible en ${currency}.` };
   }
-  const amount = Number(body?.amount);
-  const minAllowed = currency === 'USD' ? MIN_USD_AMOUNT : MIN_CDF_AMOUNT;
-  const maxAllowed =
-    currency === 'CDF' ? MAX_USD_AMOUNT * CDF_LIMIT_MULTIPLIER : MAX_USD_AMOUNT;
-  if (!Number.isFinite(amount) || amount < minAllowed || amount > maxAllowed) {
-    return { error: `Montant invalide (minimum ${minAllowed} ${currency}).` };
+  const amtCheck = validateAmount(body?.amount, currency);
+  if (amtCheck.error) {
+    return amtCheck;
   }
   const isCard = opKey === 'card';
-  const phone = normalizeDrcPhone(body?.phone);
-  if (!isCard && !isValidDrcPhone(phone)) {
-    return {
-      error: 'Numéro Mobile Money RDC invalide (ex : 0812345678).'
-    };
+  const phoneCheck = validatePhone(body?.phone, isCard);
+  if (phoneCheck.error) {
+    return phoneCheck;
   }
   const customer = validateCustomer(body);
   if (customer.error) {
@@ -93,9 +109,9 @@ function validatePayRequest(body) {
   return {
     currency,
     netInfo,
-    amount,
+    amount: amtCheck.amount,
     isCard,
-    phone,
+    phone: phoneCheck.phone,
     idempotencyKey: String(body?.idempotencyKey || crypto.randomUUID()),
     ...customer
   };

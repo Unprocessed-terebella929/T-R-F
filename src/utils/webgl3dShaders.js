@@ -1,7 +1,7 @@
 export const GRID_X = 60;
 export const GRID_Y = 74;
 
-export const VERT_SRC = `
+const VERT_SRC = `
 attribute vec3 aPos;
 attribute vec3 aNorm;
 attribute vec2 aUv;
@@ -18,7 +18,7 @@ void main() {
 }
 `;
 
-export const FRAG_SRC = `
+const FRAG_SRC = `
 precision mediump float;
 uniform sampler2D uTexA;
 uniform sampler2D uTexB;
@@ -58,7 +58,7 @@ void main() {
 }
 `;
 
-export function compileShader(gl, type, src) {
+function compileShader(gl, type, src) {
   const shader = gl.createShader(type);
   gl.shaderSource(shader, src);
   gl.compileShader(shader);

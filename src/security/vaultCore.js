@@ -1,5 +1,3 @@
-export const FOUNDER_MASTER_KEY = 'TRF-PDG-OMEGA-2026';
-
 export const STORAGE_KEYS = {
   PRODUCTS: 'taref_catalog_items_v3',
   SEALED: 'taref_initial_import_sealed_v3',

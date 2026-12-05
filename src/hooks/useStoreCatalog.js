@@ -77,24 +77,9 @@ function useBridgeSync(setProducts, setOrders, setSignatures) {
   }, [setProducts, setOrders, setSignatures]);
 }
 
-export function useStoreState() {
-  const [products, setProducts] = useState(() =>
-    readStorage(STORAGE_KEYS.PRODUCTS, [])
-  );
+function useCartAndOrders(orders, setOrders) {
   const [cart, setCart] = useState(() => readStorage(STORAGE_KEYS.CART, []));
-  const [orders, setOrders] = useState(() =>
-    readStorage(STORAGE_KEYS.ORDERS, [])
-  );
-  const [signatures, setSignatures] = useState(() =>
-    readStorage(STORAGE_KEYS.SIGNATURES, [])
-  );
 
-  useBridgeSync(setProducts, setOrders, setSignatures);
-
-  const saveProducts = (next) => {
-    setProducts(next);
-    writeStorage(STORAGE_KEYS.PRODUCTS, next);
-  };
   const addToCart = (item) => {
     const next = [...cart, item];
     setCart(next);
@@ -114,6 +99,27 @@ export function useStoreState() {
     writeStorage(STORAGE_KEYS.CART, []);
     pushClientEvent('order', order);
   };
+  return { cart, addToCart, removeFromCart, completeOrder };
+}
+
+export function useStoreState() {
+  const [products, setProducts] = useState(() =>
+    readStorage(STORAGE_KEYS.PRODUCTS, [])
+  );
+  const [orders, setOrders] = useState(() =>
+    readStorage(STORAGE_KEYS.ORDERS, [])
+  );
+  const [signatures, setSignatures] = useState(() =>
+    readStorage(STORAGE_KEYS.SIGNATURES, [])
+  );
+
+  useBridgeSync(setProducts, setOrders, setSignatures);
+  const cartApi = useCartAndOrders(orders, setOrders);
+
+  const saveProducts = (next) => {
+    setProducts(next);
+    writeStorage(STORAGE_KEYS.PRODUCTS, next);
+  };
   const addSignature = (entry) => {
     const next = [entry, ...signatures].slice(0, MAX_SIGNATURES);
     setSignatures(next);
@@ -123,13 +129,10 @@ export function useStoreState() {
 
   return {
     products,
-    cart,
     orders,
     signatures,
     saveProducts,
-    addToCart,
-    removeFromCart,
-    completeOrder,
-    addSignature
+    addSignature,
+    ...cartApi
   };
 }

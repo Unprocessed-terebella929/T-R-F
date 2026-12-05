@@ -28,7 +28,7 @@ const FOOTER_MAISONS = [
   { id: 'textiles', label: 'Textiles' }
 ];
 
-export function AmbientBackdrop({ dissolved }) {
+function AmbientBackdrop({ dissolved }) {
   const dissolvedCls = dissolved ? 'is-dissolved' : '';
   return (
     <>
@@ -47,7 +47,7 @@ export function AmbientBackdrop({ dissolved }) {
   );
 }
 
-export function ActiveView(props) {
+function ActiveView(props) {
   const { activeTab, products, studioItem, orders, signatures } = props;
   if (activeTab === 'studio') {
     return (
@@ -81,7 +81,7 @@ export function ActiveView(props) {
   );
 }
 
-export function SiteFooter({ onNavigate }) {
+function SiteFooter({ onNavigate }) {
   return (
     <footer className={FOOTER_CLS}>
       <div className={FOOTER_ROW_CLS}>
@@ -120,7 +120,7 @@ export function SiteFooter({ onNavigate }) {
   );
 }
 
-export function BackToTopButton({ visible }) {
+function BackToTopButton({ visible }) {
   if (!visible) {
     return null;
   }
@@ -136,7 +136,7 @@ export function BackToTopButton({ visible }) {
   );
 }
 
-export function AppOverlays({
+function AppOverlays({
   store,
   cartOpen,
   importOpen,

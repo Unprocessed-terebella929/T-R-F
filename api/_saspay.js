@@ -180,9 +180,8 @@ async function postSasPay(cfg, path, payload, extraHeaders = {}) {
   return { resp, json };
 }
 
-export async function createSoftpayPayment(cfg, input) {
-  const idempotencyKey = input.idempotencyKey || crypto.randomUUID();
-  const payload = {
+function buildSoftpayPayload(input) {
+  return {
     amount: formatDecimalAmount(input.amount),
     currency: input.currency,
     country: input.country,
@@ -195,16 +194,9 @@ export async function createSoftpayPayment(cfg, input) {
       phone: input.phone
     }
   };
-  const { resp, json } = await postSasPay(cfg, '/payments/softpay/', payload, {
-    'Idempotency-Key': idempotencyKey
-  });
-  if (isSasPayFailure(resp, json)) {
-    return {
-      ok: false,
-      httpStatus: resp.status,
-      error: extractSasPayError(json, 'Échec d’initialisation SasPay.')
-    };
-  }
+}
+
+function formatSoftpayOk(json, idempotencyKey) {
   const d = json.data || json;
   return {
     ok: true,
@@ -216,9 +208,25 @@ export async function createSoftpayPayment(cfg, input) {
   };
 }
 
-export async function createCheckoutSession(cfg, input) {
+export async function createSoftpayPayment(cfg, input) {
+  const idempotencyKey = input.idempotencyKey || crypto.randomUUID();
+  const payload = buildSoftpayPayload(input);
+  const { resp, json } = await postSasPay(cfg, '/payments/softpay/', payload, {
+    'Idempotency-Key': idempotencyKey
+  });
+  if (isSasPayFailure(resp, json)) {
+    return {
+      ok: false,
+      httpStatus: resp.status,
+      error: extractSasPayError(json, 'Échec d’initialisation SasPay.')
+    };
+  }
+  return formatSoftpayOk(json, idempotencyKey);
+}
+
+function buildCheckoutPayload(input) {
   const fullName = `${input.firstName || 'Client'} ${input.lastName || ''}`;
-  const payload = {
+  return {
     amount: formatDecimalAmount(input.amount),
     currency: input.currency,
     country: input.country || 'XC',
@@ -228,14 +236,9 @@ export async function createCheckoutSession(cfg, input) {
     customer_phone: input.phone || undefined,
     return_url: input.returnUrl || 'https://www.tareference.click/?saspay=return'
   };
-  const { resp, json } = await postSasPay(cfg, '/checkout-sessions/', payload);
-  if (isSasPayFailure(resp, json)) {
-    return {
-      ok: false,
-      httpStatus: resp.status,
-      error: extractSasPayError(json, 'Session Checkout SasPay impossible.')
-    };
-  }
+}
+
+function formatCheckoutOk(json) {
   const d = json.data || json;
   return {
     ok: true,
@@ -244,6 +247,19 @@ export async function createCheckoutSession(cfg, input) {
     status: String(d.status || 'PENDING').toUpperCase(),
     checkoutUrl: d.checkout_url || ''
   };
+}
+
+export async function createCheckoutSession(cfg, input) {
+  const payload = buildCheckoutPayload(input);
+  const { resp, json } = await postSasPay(cfg, '/checkout-sessions/', payload);
+  if (isSasPayFailure(resp, json)) {
+    return {
+      ok: false,
+      httpStatus: resp.status,
+      error: extractSasPayError(json, 'Session Checkout SasPay impossible.')
+    };
+  }
+  return formatCheckoutOk(json);
 }
 
 export async function verifySasPayPayment(cfg, paymentId) {

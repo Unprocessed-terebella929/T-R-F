@@ -46,7 +46,8 @@ function buildRawDepth(data, w, h, bg) {
   return raw;
 }
 
-function averageNeighbors(src, w, h, x, y) {
+function averageNeighbors(grid, x, y) {
+  const { src, w, h } = grid;
   let sum = 0;
   let cnt = 0;
   for (let dy = -1; dy <= 1; dy += 1) {
@@ -66,9 +67,10 @@ function averageNeighbors(src, w, h, x, y) {
 }
 
 function blurDepthPass(src, dst, w, h) {
+  const grid = { src, w, h };
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
-      dst[y * w + x] = averageNeighbors(src, w, h, x, y);
+      dst[y * w + x] = averageNeighbors(grid, x, y);
     }
   }
 }
@@ -92,7 +94,9 @@ export function computeDepthMap(img) {
   return raw;
 }
 
-function pushFaceVertices(positions, uvs, depthMap, w, h, opts) {
+function pushFaceVertices(mesh, grid, opts) {
+  const { positions, uvs } = mesh;
+  const { depthMap, w, h } = grid;
   const aspectW = 0.82;
   const aspectH = 1.04;
   const baseThick = 0.045;
@@ -109,7 +113,9 @@ function pushFaceVertices(positions, uvs, depthMap, w, h, opts) {
   }
 }
 
-function pushFaceTriangles(indices, w, h, offset, flip) {
+function pushFaceTriangles(indices, grid, face) {
+  const { w, h } = grid;
+  const { offset, flip } = face;
   for (let y = 0; y < h - 1; y += 1) {
     for (let x = 0; x < w - 1; x += 1) {
       const i0 = offset + y * w + x;
@@ -157,7 +163,8 @@ function pushVerticalEdges(indices, w, h, backOffset) {
   }
 }
 
-function addTriangleNormal(normals, positions, ia, ib, ic) {
+function addTriangleNormal(normals, positions, tri) {
+  const { ia, ib, ic } = tri;
   const ax = positions[ib] - positions[ia];
   const ay = positions[ib + 1] - positions[ia + 1];
   const az = positions[ib + 2] - positions[ia + 2];
@@ -181,13 +188,11 @@ function addTriangleNormal(normals, positions, ia, ib, ic) {
 function computeVertexNormals(positions, indices) {
   const normals = new Float32Array(positions.length);
   for (let i = 0; i < indices.length; i += 3) {
-    addTriangleNormal(
-      normals,
-      positions,
-      indices[i] * 3,
-      indices[i + 1] * 3,
-      indices[i + 2] * 3
-    );
+    addTriangleNormal(normals, positions, {
+      ia: indices[i] * 3,
+      ib: indices[i + 1] * 3,
+      ic: indices[i + 2] * 3
+    });
   }
   for (let i = 0; i < normals.length; i += 3) {
     const len =
@@ -204,33 +209,33 @@ export function buildSculptedSolid(depthMap, reliefStrength) {
   const w = GRID_X + 1;
   const h = GRID_Y + 1;
   const maxRelief = 0.28 * reliefStrength;
-  const positions = [];
-  const uvs = [];
+  const mesh = { positions: [], uvs: [] };
+  const grid = { depthMap, w, h };
   const indices = [];
 
-  pushFaceVertices(positions, uvs, depthMap, w, h, {
+  pushFaceVertices(mesh, grid, {
     zSign: 1,
     scaleZ: maxRelief,
     flipU: false
   });
-  pushFaceVertices(positions, uvs, depthMap, w, h, {
+  pushFaceVertices(mesh, grid, {
     zSign: -1,
     scaleZ: maxRelief * 0.72,
     flipU: true
   });
 
   const backOffset = w * h;
-  pushFaceTriangles(indices, w, h, 0, false);
-  pushFaceTriangles(indices, w, h, backOffset, true);
+  pushFaceTriangles(indices, grid, { offset: 0, flip: false });
+  pushFaceTriangles(indices, grid, { offset: backOffset, flip: true });
 
   const edgeStartIndex = indices.length;
   pushHorizontalEdges(indices, w, h, backOffset);
   pushVerticalEdges(indices, w, h, backOffset);
 
   return {
-    positions: new Float32Array(positions),
-    normals: computeVertexNormals(positions, indices),
-    uvs: new Float32Array(uvs),
+    positions: new Float32Array(mesh.positions),
+    normals: computeVertexNormals(mesh.positions, indices),
+    uvs: new Float32Array(mesh.uvs),
     indices: new Uint16Array(indices),
     edgeStartIndex
   };

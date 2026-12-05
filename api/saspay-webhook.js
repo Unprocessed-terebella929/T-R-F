@@ -81,6 +81,30 @@ async function syncWebhookOrder(paymentId, cfg) {
   await saveOrdersLog({ payments: updated });
 }
 
+async function processWebhookPost(req, res) {
+  const rawBody = await readRawBody(req);
+  const bodyStr = rawBody.toString('utf8').trim();
+  const payload = safeParseJson(bodyStr);
+  const eventName = String(
+    req.headers['x-webhook-event'] || payload?.event || ''
+  ).trim();
+  if (isPingEvent(bodyStr, eventName, payload)) {
+    return res.status(200).json({ received: true, event: eventName || 'ok' });
+  }
+  const cfg = await resolveSasPay();
+  const sigCheck = checkSignature(rawBody, req, cfg.webhookSecret);
+  if (!sigCheck.ok) {
+    return res.status(401).json({ error: sigCheck.error });
+  }
+  const paymentId = String(
+    payload?.data?.id || payload?.data?.payment_id || ''
+  ).trim();
+  if (paymentId && cfg.apiKey && SYNCABLE_EVENTS.has(eventName)) {
+    await syncWebhookOrder(paymentId, cfg);
+  }
+  return res.status(200).json({ received: true, event: eventName || 'ok' });
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'GET' || req.method === 'HEAD') {
@@ -90,27 +114,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Méthode non autorisée.' });
   }
   try {
-    const rawBody = await readRawBody(req);
-    const bodyStr = rawBody.toString('utf8').trim();
-    const payload = safeParseJson(bodyStr);
-    const eventName = String(
-      req.headers['x-webhook-event'] || payload?.event || ''
-    ).trim();
-    if (isPingEvent(bodyStr, eventName, payload)) {
-      return res.status(200).json({ received: true, event: eventName || 'ok' });
-    }
-    const cfg = await resolveSasPay();
-    const sigCheck = checkSignature(rawBody, req, cfg.webhookSecret);
-    if (!sigCheck.ok) {
-      return res.status(401).json({ error: sigCheck.error });
-    }
-    const paymentId = String(
-      payload?.data?.id || payload?.data?.payment_id || ''
-    ).trim();
-    if (paymentId && cfg.apiKey && SYNCABLE_EVENTS.has(eventName)) {
-      await syncWebhookOrder(paymentId, cfg);
-    }
-    return res.status(200).json({ received: true, event: eventName || 'ok' });
+    return await processWebhookPost(req, res);
   } catch {
     return res.status(200).json({ received: true });
   }
