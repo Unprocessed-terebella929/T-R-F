@@ -13,7 +13,6 @@ const CLOSE_BTN_CLS = [
   'min-w-[40px] min-h-[40px] flex items-center justify-center',
   'rounded-full btn-vintage-ghost'
 ].join(' ');
-
 const ROW_CLS = [
   'flex items-center gap-3 p-2.5 rounded-xl',
   'bg-[#F4EFE4] border border-[#4E4634]/10'
@@ -26,6 +25,22 @@ const HEAD_ROW_CLS = [
   'flex items-center justify-between',
   'border-b border-[#4E4634]/15 pb-3 shrink-0'
 ].join(' ');
+
+function CartHeader({ onClose }) {
+  return (
+    <div className={HEAD_ROW_CLS}>
+      <h2 className="font-display text-2xl">Votre sélection</h2>
+      <button
+        type="button"
+        onClick={onClose}
+        className={CLOSE_BTN_CLS}
+        aria-label="Fermer le panier"
+      >
+        <CloseIcon className="w-4 h-4" />
+      </button>
+    </div>
+  );
+}
 
 function CartItemRow({ item, onRemove }) {
   return (
@@ -47,6 +62,27 @@ function CartItemRow({ item, onRemove }) {
       >
         <TrashIcon className="w-3.5 h-3.5" />
       </button>
+    </div>
+  );
+}
+
+function CartItemsList({ items, onRemove }) {
+  if (items.length === 0) {
+    return (
+      <p className="text-xs text-[#665E4E] text-center py-10">
+        Votre panier est actuellement vide.
+      </p>
+    );
+  }
+  return (
+    <div className="space-y-2.5">
+      {items.map((item, idx) => (
+        <CartItemRow
+          key={`${item.id}-${idx}`}
+          item={item}
+          onRemove={() => onRemove(idx)}
+        />
+      ))}
     </div>
   );
 }
@@ -90,32 +126,8 @@ export function CartDrawer({ isOpen, items, onClose, onRemove, onCheckout }) {
     >
       <aside className={ASIDE_CLS}>
         <div className="flex-1 min-h-0 flex flex-col gap-4 overflow-y-auto pr-0.5">
-          <div className={HEAD_ROW_CLS}>
-            <h2 className="font-display text-2xl">Votre sélection</h2>
-            <button
-              type="button"
-              onClick={onClose}
-              className={CLOSE_BTN_CLS}
-              aria-label="Fermer le panier"
-            >
-              <CloseIcon className="w-4 h-4" />
-            </button>
-          </div>
-          {items.length === 0 ? (
-            <p className="text-xs text-[#665E4E] text-center py-10">
-              Votre panier est actuellement vide.
-            </p>
-          ) : (
-            <div className="space-y-2.5">
-              {items.map((item, idx) => (
-                <CartItemRow
-                  key={`${item.id}-${idx}`}
-                  item={item}
-                  onRemove={() => onRemove(idx)}
-                />
-              ))}
-            </div>
-          )}
+          <CartHeader onClose={onClose} />
+          <CartItemsList items={items} onRemove={onRemove} />
         </div>
         {items.length > 0 && (
           <CartSummary total={total} items={items} onCheckout={onCheckout} />

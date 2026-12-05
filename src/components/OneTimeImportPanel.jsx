@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { MAX_INITIAL_PHOTOS } from '../data/storeCatalog.js';
 import {
-  FOUNDER_MASTER_KEY,
   compressImageFile,
   isInitialImportSealed,
   sanitizePrice,

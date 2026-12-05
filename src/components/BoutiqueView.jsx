@@ -37,8 +37,8 @@ const EMPTY_BAR_CLS = [
   'border-y border-[#4E4634]/15 py-2.5 px-1'
 ].join(' ');
 const ADD_BTN_CLS = [
-  'min-w-[34px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px] flex items-center justify-center',
-  'rounded-full btn-limewood shrink-0'
+  'min-w-[34px] min-h-[34px] sm:min-w-[38px] sm:min-h-[38px]',
+  'flex items-center justify-center rounded-full btn-limewood shrink-0'
 ].join(' ');
 const SEARCH_ICON_CLS = [
   'w-3.5 h-3.5 text-[#665E4E] absolute left-3',
@@ -56,15 +56,52 @@ const PILL_BASE_CLS = [
   'px-3.5 py-2 sm:py-1.5 min-h-[36px] rounded-full',
   'text-xs font-medium whitespace-nowrap shrink-0'
 ].join(' ');
-const GRID_CLS =
-  'grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-4 lg:gap-5';
+const VARIANT_BTN_BASE = [
+  'inline-flex items-center gap-1 px-2 py-0.5 rounded-md',
+  'text-[10px] font-medium border transition-all'
+].join(' ');
+const FAQ_SUMMARY_CLS = [
+  'cursor-pointer font-medium text-[#1C1914] list-none',
+  'flex items-center justify-between gap-2'
+].join(' ');
+const GRID_CLS = [
+  'grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5',
+  'gap-2.5 sm:gap-4 lg:gap-5'
+].join(' ');
+const MAISON_LINK_CLS =
+  'underline decoration-[#C2B088] underline-offset-2 text-[#1C1914]';
+
+const MAISON_FAQ = [
+  {
+    q: 'Quels moyens de paiement sont acceptés à Kinshasa ?',
+    a: [
+      'Règlement sécurisé par Mobile Money RDC (Vodacom M-Pesa,',
+      'Orange Money, Airtel Money en USD ou CDF via SasPay)',
+      'ainsi que le paiement à la livraison.'
+    ].join(' ')
+  },
+  {
+    q: 'Comment examiner une pièce avant de la commander ?',
+    a: [
+      'Chaque pièce s’ouvre dans notre Studio d’examen 3D avec',
+      'rotation 90°, zoom haute précision et vue orbite pour',
+      'vérifier chaque finition.'
+    ].join(' ')
+  },
+  {
+    q: 'Comment se déroule la livraison à Kinshasa ?',
+    a: [
+      'Chaque commande validée est suivie en 4 sphères transparentes :',
+      'Commande reçue, Préparation atelier, En acheminement,',
+      'puis Livrée & signée.'
+    ].join(' ')
+  }
+];
 
 function updateSpotlight(event) {
   const rect = event.currentTarget.getBoundingClientRect();
-  const mx = `${event.clientX - rect.left}px`;
-  const my = `${event.clientY - rect.top}px`;
-  event.currentTarget.style.setProperty('--mx', mx);
-  event.currentTarget.style.setProperty('--my', my);
+  event.currentTarget.style.setProperty('--mx', `${event.clientX - rect.left}px`);
+  event.currentTarget.style.setProperty('--my', `${event.clientY - rect.top}px`);
 }
 
 function ArchiveSlotCard({ roman, index }) {
@@ -81,9 +118,7 @@ function ArchiveSlotCard({ roman, index }) {
         </div>
         <div className={ARCHIVE_MID_CLS}>
           <div className="flex justify-center">
-            <span className="text-[10px] text-[#C2B088] animate-sparkle">
-              ✦
-            </span>
+            <span className="text-[10px] text-[#C2B088] animate-sparkle">✦</span>
           </div>
           <span className="block font-display text-lg text-[#4E4634]/85">
             Pièce à paraître
@@ -131,6 +166,7 @@ function ColorVariantBar({ variants, activeIdx, onSelect }) {
   }
   const firstHex = variants[0]?.colorHex || '#8C2D2D';
   const secondHex = variants[1]?.colorHex || firstHex;
+  const dualBg = `linear-gradient(135deg, ${firstHex} 50%, ${secondHex} 50%)`;
 
   return (
     <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -138,23 +174,20 @@ function ColorVariantBar({ variants, activeIdx, onSelect }) {
         <span
           title="Pièce multi-couleurs"
           className="w-4 h-4 rounded-sm border border-[#4E4634]/35 shrink-0"
-          style={{
-            background: `linear-gradient(135deg, ${firstHex} 50%, ${secondHex} 50%)`
-          }}
+          style={{ background: dualBg }}
         />
       )}
       {variants.map((v, idx) => {
-        const active = idx === activeIdx;
+        const tone =
+          idx === activeIdx
+            ? 'border-[#1C1914] bg-[#1C1914] text-[#FAF7F0]'
+            : 'border-[#4E4634]/25 bg-[#F4EFE4] text-[#1C1914]';
         return (
           <button
             key={v.id || idx}
             type="button"
             onClick={() => onSelect(idx)}
-            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium border transition-all ${
-              active
-                ? 'border-[#1C1914] bg-[#1C1914] text-[#FAF7F0]'
-                : 'border-[#4E4634]/25 bg-[#F4EFE4] text-[#1C1914]'
-            }`}
+            className={`${VARIANT_BTN_BASE} ${tone}`}
           >
             <span
               className="w-2.5 h-2.5 rounded-xs border border-black/20 shrink-0"
@@ -168,29 +201,46 @@ function ColorVariantBar({ variants, activeIdx, onSelect }) {
   );
 }
 
+function ProductTileDetails({ item, variants, colorIdx, onColorSelect, onAdd }) {
+  const priceLabel = item.price > 0 ? `${item.price} $` : 'Sur demande';
+  return (
+    <div className="p-2.5 sm:p-3.5 lg:p-4 flex-1 flex flex-col justify-between gap-2">
+      <div className="space-y-1 min-w-0">
+        <div className="flex items-center justify-between gap-1.5">
+          <p className="text-[9px] sm:text-[10px] uppercase tracking-[0.14em] text-[#665E4E] truncate">
+            {item.category}
+          </p>
+          <p className="text-[11px] sm:text-xs font-bold text-[#1C1914] shrink-0">
+            {priceLabel}
+          </p>
+        </div>
+        <h3 className="font-display text-sm sm:text-base lg:text-lg text-[#1C1914] leading-snug truncate">
+          {item.title}
+        </h3>
+        {item.description && (
+          <p className="text-[11px] text-[#665E4E] line-clamp-2 leading-relaxed">
+            {item.description}
+          </p>
+        )}
+        <ColorVariantBar variants={variants} activeIdx={colorIdx} onSelect={onColorSelect} />
+      </div>
+      <div className="flex items-center justify-end pt-1">
+        <button type="button" onClick={onAdd} className={ADD_BTN_CLS} aria-label="Ajouter au panier">
+          <PlusIcon className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
   const [colorIdx, setColorIdx] = useState(0);
   const variants = Array.isArray(item.variants) ? item.variants : [];
   const currentVariant = variants[colorIdx] || null;
   const activeImage = currentVariant?.image || item.image;
-  const activeColorName = currentVariant?.colorName || item.colorName || '';
-  const priceLabel = item.price > 0 ? `${item.price} $` : 'Sur demande';
-
-  const handleSelectStudio = () => {
-    onOpenStudio({
-      ...item,
-      image: activeImage,
-      title: activeColorName ? `${item.title} (${activeColorName})` : item.title
-    });
-  };
-
-  const handleAdd = () => {
-    onAddToCart({
-      ...item,
-      image: activeImage,
-      title: activeColorName ? `${item.title} · ${activeColorName}` : item.title
-    });
-  };
+  const activeColor = currentVariant?.colorName || item.colorName || '';
+  const openTitle = activeColor ? `${item.title} (${activeColor})` : item.title;
+  const cartTitle = activeColor ? `${item.title} · ${activeColor}` : item.title;
 
   return (
     <Reveal delay={(index % 3) * 80}>
@@ -200,7 +250,7 @@ function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
       >
         <button
           type="button"
-          onClick={handleSelectStudio}
+          onClick={() => onOpenStudio({ ...item, image: activeImage, title: openTitle })}
           className="aspect-[4/5] bg-[#EAE2D2] overflow-hidden relative"
         >
           <img
@@ -211,41 +261,13 @@ function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
             className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
           />
         </button>
-        <div className="p-2.5 sm:p-3.5 lg:p-4 flex-1 flex flex-col justify-between gap-2">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center justify-between gap-1.5">
-              <p className="text-[9px] sm:text-[10px] uppercase tracking-[0.14em] text-[#665E4E] truncate">
-                {item.category}
-              </p>
-              <p className="text-[11px] sm:text-xs font-bold text-[#1C1914] shrink-0">
-                {priceLabel}
-              </p>
-            </div>
-            <h3 className="font-display text-sm sm:text-base lg:text-lg text-[#1C1914] leading-snug truncate">
-              {item.title}
-            </h3>
-            {item.description && (
-              <p className="text-[11px] text-[#665E4E] line-clamp-2 leading-relaxed">
-                {item.description}
-              </p>
-            )}
-            <ColorVariantBar
-              variants={variants}
-              activeIdx={colorIdx}
-              onSelect={setColorIdx}
-            />
-          </div>
-          <div className="flex items-center justify-end pt-1">
-            <button
-              type="button"
-              onClick={handleAdd}
-              className={ADD_BTN_CLS}
-              aria-label="Ajouter au panier"
-            >
-              <PlusIcon className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+        <ProductTileDetails
+          item={item}
+          variants={variants}
+          colorIdx={colorIdx}
+          onColorSelect={setColorIdx}
+          onAdd={() => onAddToCart({ ...item, image: activeImage, title: cartTitle })}
+        />
       </article>
     </Reveal>
   );
@@ -317,20 +339,20 @@ function MaisonFilterRail({ maison, onSelect }) {
   );
 }
 
-const MAISON_FAQ = [
-  {
-    q: 'Quels moyens de paiement sont acceptés à Kinshasa ?',
-    a: 'Règlement sécurisé par Mobile Money RDC (Vodacom M-Pesa, Orange Money, Airtel Money en USD ou CDF via pawaPay) ainsi que le paiement à la livraison.'
-  },
-  {
-    q: 'Comment examiner une pièce avant de la commander ?',
-    a: 'Chaque pièce s’ouvre dans notre Studio d’examen 3D avec rotation 90°, zoom haute précision et vue orbite pour vérifier chaque finition.'
-  },
-  {
-    q: 'Comment se déroule la livraison à Kinshasa ?',
-    a: 'Chaque commande validée est suivie en 4 sphères transparentes : Commande reçue, Préparation atelier, En acheminement, puis Livrée & signée.'
-  }
-];
+function MaisonCategoryLink({ id, onSelectMaison }) {
+  return (
+    <a
+      href={`/maison/${id}`}
+      onClick={(e) => {
+        e.preventDefault();
+        onSelectMaison(id);
+      }}
+      className={MAISON_LINK_CLS}
+    >
+      {id}
+    </a>
+  );
+}
 
 function EditorialMaisonBand({ onSelectMaison }) {
   return (
@@ -342,60 +364,17 @@ function EditorialMaisonBand({ onSelectMaison }) {
         <p className="text-[10px] uppercase tracking-[0.22em] text-[#665E4E]">
           ·⊹ À propos de Ta référence.com · Kinshasa, RDC ⊹·
         </p>
-        <h2
-          id="editorial-maison-heading"
-          className="font-display text-xl sm:text-2xl text-[#1C1914]"
-        >
+        <h2 id="editorial-maison-heading" className="font-display text-xl sm:text-2xl text-[#1C1914]">
           Une maison de sélection dédiée à l’essentiel
         </h2>
         <p className="text-xs text-[#665E4E] leading-relaxed max-w-3xl">
-          Basée à Kinshasa en République Démocratique du Congo, Ta référence.com
-          réunit des pièces durables et soignées en{' '}
-          <a
-            href="/maison/bijouterie"
-            onClick={(e) => {
-              e.preventDefault();
-              onSelectMaison('bijouterie');
-            }}
-            className="underline decoration-[#C2B088] underline-offset-2 text-[#1C1914]"
-          >
-            bijouterie
-          </a>
-          ,{' '}
-          <a
-            href="/maison/horlogerie"
-            onClick={(e) => {
-              e.preventDefault();
-              onSelectMaison('horlogerie');
-            }}
-            className="underline decoration-[#C2B088] underline-offset-2 text-[#1C1914]"
-          >
-            horlogerie
-          </a>
-          ,{' '}
-          <a
-            href="/maison/maroquinerie"
-            onClick={(e) => {
-              e.preventDefault();
-              onSelectMaison('maroquinerie');
-            }}
-            className="underline decoration-[#C2B088] underline-offset-2 text-[#1C1914]"
-          >
-            maroquinerie
-          </a>{' '}
-          et{' '}
-          <a
-            href="/maison/textiles"
-            onClick={(e) => {
-              e.preventDefault();
-              onSelectMaison('textiles');
-            }}
-            className="underline decoration-[#C2B088] underline-offset-2 text-[#1C1914]"
-          >
-            textiles
-          </a>
-          . Paiement fluide par Vodacom M-Pesa, Orange Money, Airtel Money ou à
-          la livraison.
+          Basée à Kinshasa en République Démocratique du Congo, Ta référence.com réunit des
+          pièces durables et soignées en{' '}
+          <MaisonCategoryLink id="bijouterie" onSelectMaison={onSelectMaison} />,{' '}
+          <MaisonCategoryLink id="horlogerie" onSelectMaison={onSelectMaison} />,{' '}
+          <MaisonCategoryLink id="maroquinerie" onSelectMaison={onSelectMaison} /> et{' '}
+          <MaisonCategoryLink id="textiles" onSelectMaison={onSelectMaison} />. Paiement fluide par
+          Vodacom M-Pesa, Orange Money, Airtel Money ou à la livraison.
         </p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
@@ -404,13 +383,11 @@ function EditorialMaisonBand({ onSelectMaison }) {
             key={item.q}
             className="rounded-xl border border-[#4E4634]/15 bg-[#F4EFE4]/60 px-3.5 py-2.5 text-xs"
           >
-            <summary className="cursor-pointer font-medium text-[#1C1914] list-none flex items-center justify-between gap-2">
+            <summary className={FAQ_SUMMARY_CLS}>
               <span>{item.q}</span>
               <span className="text-[#C2B088] shrink-0">✦</span>
             </summary>
-            <p className="text-[11px] text-[#665E4E] leading-relaxed mt-2">
-              {item.a}
-            </p>
+            <p className="text-[11px] text-[#665E4E] leading-relaxed mt-2">{item.a}</p>
           </details>
         ))}
       </div>
@@ -434,14 +411,8 @@ function filterProducts(products, maison, query, sortBy) {
     });
 }
 
-export function BoutiqueView({
-  products,
-  maison = 'tous',
-  onSelectMaison,
-  initialQuery = '',
-  onAddToCart,
-  onOpenStudio
-}) {
+export function BoutiqueView(props) {
+  const { products, maison = 'tous', onSelectMaison, initialQuery = '' } = props;
   const [localMaison, setLocalMaison] = useState(maison);
   const [query, setQuery] = useState(initialQuery);
   const [sortBy, setSortBy] = useState('recent');
@@ -451,12 +422,7 @@ export function BoutiqueView({
 
   return (
     <section className="space-y-6 animate-rise">
-      <BoutiqueToolbar
-        query={query}
-        onQueryChange={setQuery}
-        sortBy={sortBy}
-        onSortChange={setSortBy}
-      />
+      <BoutiqueToolbar query={query} onQueryChange={setQuery} sortBy={sortBy} onSortChange={setSortBy} />
       <MaisonFilterRail maison={activeMaison} onSelect={handleSelectMaison} />
       {filtered.length === 0 ? (
         <EmptyCatalogGrid />
@@ -467,8 +433,8 @@ export function BoutiqueView({
               key={item.id}
               item={item}
               index={idx}
-              onOpenStudio={onOpenStudio}
-              onAddToCart={onAddToCart}
+              onOpenStudio={props.onOpenStudio}
+              onAddToCart={props.onAddToCart}
             />
           ))}
         </div>

@@ -62,13 +62,15 @@ function storageHeaders(key, extra = {}) {
   };
 }
 
+const HTTP_NOT_FOUND = 404;
+
 async function fetchStoreState(cfg) {
   const resp = await fetch(`${cfg.url}${BUCKET_PATH}`, {
     method: 'GET',
     headers: storageHeaders(cfg.key),
     signal: AbortSignal.timeout(TIMEOUT_MS)
   });
-  if (resp.status === 404) {
+  if (resp.status === HTTP_NOT_FOUND) {
     return { payload: null, updatedAt: null };
   }
   if (!resp.ok) {

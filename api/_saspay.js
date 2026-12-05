@@ -5,21 +5,44 @@ const SANDBOX_BASE = 'https://sandbox-api.saspay.me/api/v1';
 const VAULT_PATH = '/storage/v1/object/trf-state/saspay-vault.json';
 const ORDERS_PATH = '/storage/v1/object/trf-state/saspay-orders.json';
 const TIMEOUT_MS = 15000;
+const VAULT_TIMEOUT_MS = 7000;
+const MAX_WEBHOOK_DRIFT_SEC = 300;
+const MS_PER_SECOND = 1000;
 const DRC_PHONE_RE = /^\+243[0-9]{9}$/;
 
 /* Matrice exacte issue de GET /pricing/my-rates/ sur SasPay LIVE */
 export const SASPAY_NETWORKS = {
   USD: {
     mpesa: { country: 'XC', network: 'vodacom_cd_usd', label: 'M-Pesa (USD)' },
-    orange: { country: 'XC', network: 'orange_cd_usd', label: 'Orange Money (USD)' },
-    airtel: { country: 'XC', network: 'airtel_cd_usd', label: 'Airtel Money (USD)' },
+    orange: {
+      country: 'XC',
+      network: 'orange_cd_usd',
+      label: 'Orange Money (USD)'
+    },
+    airtel: {
+      country: 'XC',
+      network: 'airtel_cd_usd',
+      label: 'Airtel Money (USD)'
+    },
     card: { country: 'XX', network: 'card', label: 'Carte Bancaire (USD)' }
   },
   CDF: {
     mpesa: { country: 'CD', network: 'vodacom_cd', label: 'M-Pesa (CDF)' },
-    orange: { country: 'CD', network: 'orange_cd', label: 'Orange Money (CDF)' },
-    airtel: { country: 'CD', network: 'airtel_cd', label: 'Airtel Money (CDF)' },
-    afrimoney: { country: 'CD', network: 'afrimoney_cd', label: 'Afrimoney (CDF)' }
+    orange: {
+      country: 'CD',
+      network: 'orange_cd',
+      label: 'Orange Money (CDF)'
+    },
+    airtel: {
+      country: 'CD',
+      network: 'airtel_cd',
+      label: 'Airtel Money (CDF)'
+    },
+    afrimoney: {
+      country: 'CD',
+      network: 'afrimoney_cd',
+      label: 'Afrimoney (CDF)'
+    }
   }
 };
 
@@ -38,7 +61,7 @@ async function readVaultJson(path, fallback) {
   try {
     const r = await fetch(`${sb.url}${path}`, {
       headers: { apikey: sb.key, Authorization: `Bearer ${sb.key}` },
-      signal: AbortSignal.timeout(7000)
+      signal: AbortSignal.timeout(VAULT_TIMEOUT_MS)
     });
     return r.ok ? await r.json() : fallback;
   } catch {
@@ -60,16 +83,8 @@ async function writeVaultJson(path, payload) {
       'x-upsert': 'true'
     },
     body: JSON.stringify({ ...payload, updatedAt: new Date().toISOString() }),
-    signal: AbortSignal.timeout(7000)
+    signal: AbortSignal.timeout(VAULT_TIMEOUT_MS)
   }).catch(() => {});
-}
-
-export async function loadSasPayVault() {
-  return readVaultJson(VAULT_PATH, { apiKey: '', webhookSecret: '', ledger: [] });
-}
-
-export async function saveSasPayVault(vault) {
-  return writeVaultJson(VAULT_PATH, vault);
 }
 
 export async function loadOrdersLog() {
@@ -80,15 +95,28 @@ export async function saveOrdersLog(log) {
   return writeVaultJson(ORDERS_PATH, log);
 }
 
+function resolveMode(apiKey) {
+  if (apiKey.startsWith('sk_live_')) {
+    return 'LIVE';
+  }
+  if (apiKey.startsWith('sk_test_')) {
+    return 'SANDBOX';
+  }
+  return 'UNSET';
+}
+
 export async function resolveSasPay() {
-  const vault = await loadSasPayVault();
-  const vaultKey = String(vault.apiKey || '').trim();
-  const apiKey = vaultKey || (process.env.SASPAY_API_KEY || '').trim();
+  const vault = await readVaultJson(VAULT_PATH, {
+    apiKey: '',
+    webhookSecret: ''
+  });
+  const apiKey =
+    String(vault.apiKey || '').trim() ||
+    (process.env.SASPAY_API_KEY || '').trim();
   const webhookSecret =
     String(vault.webhookSecret || '').trim() ||
     (process.env.SASPAY_WEBHOOK_SECRET || '').trim();
-  const isLive = apiKey.startsWith('sk_live_');
-  const mode = isLive ? 'LIVE' : apiKey.startsWith('sk_test_') ? 'SANDBOX' : 'UNSET';
+  const mode = resolveMode(apiKey);
   const baseUrl = mode === 'SANDBOX' ? SANDBOX_BASE : LIVE_BASE;
   return { apiKey, webhookSecret, mode, baseUrl, vault };
 }
@@ -111,7 +139,7 @@ export function isValidDrcPhone(phone) {
   return DRC_PHONE_RE.test(phone);
 }
 
-export function formatDecimalAmount(amount) {
+function formatDecimalAmount(amount) {
   const n = Number(amount);
   if (!Number.isFinite(n) || n <= 0) {
     return '0.00';
@@ -119,45 +147,37 @@ export function formatDecimalAmount(amount) {
   return n.toFixed(2);
 }
 
-export function extractSasPayError(data, fallback = 'Requête SasPay refusée.') {
+function extractSasPayError(data, fallback) {
   if (!data || typeof data !== 'object') {
     return fallback;
   }
-  if (data.error?.message) {
-    return String(data.error.message);
+  const direct = data.error?.message || data.error?.detail || data.detail;
+  if (direct) {
+    return String(direct);
   }
-  if (data.error?.detail) {
-    return String(data.error.detail);
-  }
-  if (data.detail) {
-    return String(data.detail);
-  }
-  const firstKey = Object.keys(data).find((k) => Array.isArray(data[k]) && data[k].length);
-  if (firstKey) {
-    return `${firstKey} : ${data[firstKey][0]}`;
-  }
-  return fallback;
+  const key = Object.keys(data).find(
+    (k) => Array.isArray(data[k]) && data[k].length
+  );
+  return key ? `${key} : ${data[key][0]}` : fallback;
 }
 
-export async function testSasPayKey(apiKey) {
-  const clean = String(apiKey || '').trim();
-  if (!clean.startsWith('sk_live_') && !clean.startsWith('sk_test_')) {
-    return null;
-  }
-  const mode = clean.startsWith('sk_live_') ? 'LIVE' : 'SANDBOX';
-  const baseUrl = mode === 'SANDBOX' ? SANDBOX_BASE : LIVE_BASE;
-  try {
-    const r = await fetch(`${baseUrl}/pricing/my-rates/`, {
-      headers: { Authorization: `Bearer ${clean}` },
-      signal: AbortSignal.timeout(TIMEOUT_MS)
-    });
-    if (!r.ok) {
-      return null;
-    }
-    return { mode, baseUrl };
-  } catch {
-    return null;
-  }
+function isSasPayFailure(resp, json) {
+  return !resp.ok || Object.is(json?.success, false);
+}
+
+async function postSasPay(cfg, path, payload, extraHeaders = {}) {
+  const resp = await fetch(`${cfg.baseUrl}${path}`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${cfg.apiKey}`,
+      'Content-Type': 'application/json',
+      ...extraHeaders
+    },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  const json = await resp.json().catch(() => ({}));
+  return { resp, json };
 }
 
 export async function createSoftpayPayment(cfg, input) {
@@ -167,26 +187,18 @@ export async function createSoftpayPayment(cfg, input) {
     currency: input.currency,
     country: input.country,
     network: input.network,
-    description: input.description || 'Commande Ta référence.com',
+    description: input.description || 'Commande Ta référence',
     customer: {
-      email: input.email || 'client@tareference.click',
+      email: input.email || 'contact@tareference.click',
       first_name: input.firstName || 'Client',
       last_name: input.lastName || 'TaReference',
       phone: input.phone
     }
   };
-  const resp = await fetch(`${cfg.baseUrl}/payments/softpay/`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${cfg.apiKey}`,
-      'Content-Type': 'application/json',
-      'Idempotency-Key': idempotencyKey
-    },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(TIMEOUT_MS)
+  const { resp, json } = await postSasPay(cfg, '/payments/softpay/', payload, {
+    'Idempotency-Key': idempotencyKey
   });
-  const json = await resp.json().catch(() => ({}));
-  if (!resp.ok || json.success === false) {
+  if (isSasPayFailure(resp, json)) {
     return {
       ok: false,
       httpStatus: resp.status,
@@ -205,27 +217,19 @@ export async function createSoftpayPayment(cfg, input) {
 }
 
 export async function createCheckoutSession(cfg, input) {
+  const fullName = `${input.firstName || 'Client'} ${input.lastName || ''}`;
   const payload = {
     amount: formatDecimalAmount(input.amount),
     currency: input.currency,
     country: input.country || 'XC',
-    description: input.description || 'Commande Ta référence.com',
-    customer_email: input.email || 'client@tareference.click',
-    customer_name: `${input.firstName || 'Client'} ${input.lastName || 'TaReference'}`.trim(),
+    description: input.description || 'Commande Ta référence',
+    customer_email: input.email || 'contact@tareference.click',
+    customer_name: fullName.trim(),
     customer_phone: input.phone || undefined,
     return_url: input.returnUrl || 'https://www.tareference.click/?saspay=return'
   };
-  const resp = await fetch(`${cfg.baseUrl}/checkout-sessions/`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${cfg.apiKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  });
-  const json = await resp.json().catch(() => ({}));
-  if (!resp.ok || json.success === false) {
+  const { resp, json } = await postSasPay(cfg, '/checkout-sessions/', payload);
+  if (isSasPayFailure(resp, json)) {
     return {
       ok: false,
       httpStatus: resp.status,
@@ -251,7 +255,7 @@ export async function verifySasPayPayment(cfg, paymentId) {
     }
   );
   const json = await resp.json().catch(() => ({}));
-  if (!resp.ok || json.success === false) {
+  if (isSasPayFailure(resp, json)) {
     return {
       ok: false,
       httpStatus: resp.status,
@@ -266,53 +270,7 @@ export async function verifySasPayPayment(cfg, paymentId) {
     amount: d.amount || null,
     charged: d.charged || null,
     netAmount: d.net_amount || null,
-    currency: d.currency || null,
-    raw: d
-  };
-}
-
-export async function initializeSasPayPayout(cfg, input) {
-  const idempotencyKey = input.idempotencyKey || crypto.randomUUID();
-  const payload = {
-    amount: formatDecimalAmount(input.amount),
-    currency: input.currency,
-    country: input.country,
-    method: input.network,
-    description: input.description || 'Virement Gestion Ta référence',
-    customer: {
-      email: input.email || 'gestion@tareference.click',
-      first_name: input.firstName || 'Ta',
-      last_name: input.lastName || 'Reference',
-      phone: input.phone
-    },
-    recipient: {
-      msisdn: input.phone
-    }
-  };
-  const resp = await fetch(`${cfg.baseUrl}/payouts/initialize/`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${cfg.apiKey}`,
-      'Content-Type': 'application/json',
-      'Idempotency-Key': idempotencyKey
-    },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  });
-  const json = await resp.json().catch(() => ({}));
-  if (!resp.ok || json.success === false) {
-    return {
-      ok: false,
-      httpStatus: resp.status,
-      error: extractSasPayError(json, 'Retrait SasPay refusé.')
-    };
-  }
-  const d = json.data || json;
-  return {
-    ok: true,
-    id: d.id,
-    status: String(d.status || 'PENDING').toUpperCase(),
-    idempotencyKey
+    currency: d.currency || null
   };
 }
 
@@ -321,18 +279,21 @@ export function verifyWebhookSignature(rawBody, signature, timestamp, secret) {
     return false;
   }
   const ts = Number(timestamp);
-  if (!Number.isFinite(ts) || Math.abs(Date.now() / 1000 - ts) > 300) {
+  const drift = Math.abs(Date.now() / MS_PER_SECOND - ts);
+  if (!Number.isFinite(ts) || drift > MAX_WEBHOOK_DRIFT_SEC) {
     return false;
   }
-  const signed = Buffer.concat([
-    Buffer.from(`${timestamp}.`, 'utf8'),
-    Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(String(rawBody), 'utf8')
-  ]);
+  const bodyBuf = Buffer.isBuffer(rawBody)
+    ? rawBody
+    : Buffer.from(String(rawBody), 'utf8');
+  const signed = Buffer.concat([Buffer.from(`${timestamp}.`, 'utf8'), bodyBuf]);
   const expected = crypto
     .createHmac('sha256', secret)
     .update(signed)
     .digest('hex');
   const sigBuf = Buffer.from(String(signature).trim().toLowerCase(), 'utf8');
   const expBuf = Buffer.from(expected.toLowerCase(), 'utf8');
-  return sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+  return (
+    sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf)
+  );
 }

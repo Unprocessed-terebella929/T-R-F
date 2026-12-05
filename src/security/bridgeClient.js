@@ -23,13 +23,15 @@ export async function pullPublishedState() {
 
 export async function pushClientEvent(type, item) {
   try {
-    await fetch(`${BRIDGE_URL}?action=client-event`, {
+    const resp = await fetch(`${BRIDGE_URL}?action=client-event`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'client-event', type, item }),
       signal: AbortSignal.timeout(SYNC_TIMEOUT_MS)
     });
+    return resp.ok;
   } catch {
     // Mode local autonome : les données restent dans localStorage
+    return false;
   }
 }

@@ -42,6 +42,8 @@ const LOGO_SVG_CLS = [
   'self-start h-7 min-[380px]:h-8 sm:h-9 lg:h-10',
   'w-auto select-none overflow-visible'
 ].join(' ');
+const LOGO_PATH_CLS =
+  'transition-transform duration-500 ease-out origin-left group-hover:scale-[1.015]';
 const SLOGAN_CLS = [
   'text-[8px] min-[380px]:text-[8.5px] sm:text-[9.5px]',
   'tracking-[0.14em] sm:tracking-[0.2em] uppercase',
@@ -73,38 +75,23 @@ const COCKPIT_CLS = [
   'rounded-full text-[11px] font-medium btn-vintage-ghost'
 ].join(' ');
 
-function LogoMarkSvg() {
+function LogoSheenGradient() {
   return (
-    <svg
-      viewBox="0 0 212 58"
-      preserveAspectRatio="xMinYMid meet"
-      className={LOGO_SVG_CLS}
-      aria-label="Ta référence.com"
-    >
-      <defs>
-        <linearGradient id="trfTribalSheen" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#1C1914" />
-          <stop offset="46%" stopColor="#1C1914" />
-          <stop offset="52%" stopColor="#5C4D33" />
-          <stop offset="56%" stopColor="#1C1914" />
-          <stop offset="100%" stopColor="#1C1914" />
-        </linearGradient>
-      </defs>
-      <path
-        d={GOTHIC_TRIBAL_T_PATH}
-        fill="url(#trfTribalSheen)"
-        className="transition-transform duration-500 ease-out origin-left group-hover:scale-[1.015]"
-      />
-      <text
-        x="36"
-        y="42"
-        fill="#1C1914"
-        fontFamily="Tanker, Georgia, serif"
-        fontSize="26"
-        letterSpacing="0.8"
-      >
-        a référence
-      </text>
+    <defs>
+      <linearGradient id="trfTribalSheen" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stopColor="#1C1914" />
+        <stop offset="46%" stopColor="#1C1914" />
+        <stop offset="52%" stopColor="#5C4D33" />
+        <stop offset="56%" stopColor="#1C1914" />
+        <stop offset="100%" stopColor="#1C1914" />
+      </linearGradient>
+    </defs>
+  );
+}
+
+function LogoDotSuffix() {
+  return (
+    <>
       <circle
         cx="166.5"
         cy="39"
@@ -124,6 +111,35 @@ function LogoMarkSvg() {
       >
         com
       </text>
+    </>
+  );
+}
+
+function LogoMarkSvg() {
+  return (
+    <svg
+      viewBox="0 0 212 58"
+      preserveAspectRatio="xMinYMid meet"
+      className={LOGO_SVG_CLS}
+      aria-label="Ta référence.com"
+    >
+      <LogoSheenGradient />
+      <path
+        d={GOTHIC_TRIBAL_T_PATH}
+        fill="url(#trfTribalSheen)"
+        className={LOGO_PATH_CLS}
+      />
+      <text
+        x="36"
+        y="42"
+        fill="#1C1914"
+        fontFamily="Tanker, Georgia, serif"
+        fontSize="26"
+        letterSpacing="0.8"
+      >
+        a référence
+      </text>
+      <LogoDotSuffix />
     </svg>
   );
 }
@@ -210,6 +226,32 @@ function MobileTabletBottomNav({ activeTab, onChangeTab, hidden }) {
   );
 }
 
+function HeaderActions({ cartCount, onOpenCart }) {
+  return (
+    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <a
+        href={COCKPIT_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={COCKPIT_CLS}
+      >
+        <span>Gestion</span>
+        <ArrowOutIcon className="w-3.5 h-3.5 text-[#4E4634]" />
+      </a>
+      <button
+        type="button"
+        onClick={onOpenCart}
+        className={CART_BTN_CLS}
+        aria-label="Ouvrir le panier"
+      >
+        <BagIcon className="w-3.5 h-3.5 shrink-0" />
+        <span>Panier</span>
+        {cartCount > 0 && <span className={BADGE_CLS}>{cartCount}</span>}
+      </button>
+    </div>
+  );
+}
+
 export function Header({
   activeTab,
   onChangeTab,
@@ -229,27 +271,7 @@ export function Header({
             <BrandLogo />
           </button>
           <DesktopNav activeTab={activeTab} onChangeTab={onChangeTab} />
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <a
-              href={COCKPIT_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={COCKPIT_CLS}
-            >
-              <span>Gestion</span>
-              <ArrowOutIcon className="w-3.5 h-3.5 text-[#4E4634]" />
-            </a>
-            <button
-              type="button"
-              onClick={onOpenCart}
-              className={CART_BTN_CLS}
-              aria-label="Ouvrir le panier"
-            >
-              <BagIcon className="w-3.5 h-3.5 shrink-0" />
-              <span>Panier</span>
-              {cartCount > 0 && <span className={BADGE_CLS}>{cartCount}</span>}
-            </button>
-          </div>
+          <HeaderActions cartCount={cartCount} onOpenCart={onOpenCart} />
         </div>
       </header>
       <MobileTabletBottomNav

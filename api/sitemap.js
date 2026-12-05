@@ -61,7 +61,7 @@ async function fetchPublishedProducts() {
   }
 }
 
-export default async function handler(req, res) {
+export default async function handler(_req, res) {
   const today = new Date().toISOString().split('T')[0];
   const { products, updatedAt } = await fetchPublishedProducts();
   const lastmod = updatedAt ? String(updatedAt).split('T')[0] : today;

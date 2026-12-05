@@ -6,6 +6,31 @@ import {
 } from './_saspay.js';
 
 const ID_RE = /^[a-z0-9_-]{8,80}$/i;
+const HTTP_NOT_FOUND = 404;
+const HTTP_BAD_GATEWAY = 502;
+
+async function syncOrderLog(paymentId, check, verified) {
+  if (!verified && check.status !== 'FAILED') {
+    return;
+  }
+  const log = await loadOrdersLog();
+  const payments = Array.isArray(log.payments) ? log.payments : [];
+  if (!payments.some((p) => p.paymentId === paymentId)) {
+    return;
+  }
+  const updated = payments.map((p) =>
+    p.paymentId === paymentId
+      ? {
+          ...p,
+          status: check.status,
+          netAmount: check.netAmount,
+          charged: check.charged,
+          delivered: verified || Boolean(p.delivered)
+        }
+      : p
+  );
+  await saveOrdersLog({ payments: updated });
+}
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -16,7 +41,6 @@ export default async function handler(req, res) {
   if (!ID_RE.test(paymentId)) {
     return res.status(400).json({ error: 'Identifiant de paiement invalide.' });
   }
-
   try {
     const cfg = await resolveSasPay();
     if (!cfg.apiKey) {
@@ -24,31 +48,12 @@ export default async function handler(req, res) {
     }
     const check = await verifySasPayPayment(cfg, paymentId);
     if (!check.ok) {
-      return res.status(check.httpStatus === 404 ? 404 : 502).json({
-        error: check.error
-      });
+      const code =
+        check.httpStatus === HTTP_NOT_FOUND ? HTTP_NOT_FOUND : HTTP_BAD_GATEWAY;
+      return res.status(code).json({ error: check.error });
     }
-
-    const log = await loadOrdersLog();
-    const payments = Array.isArray(log.payments) ? log.payments : [];
-    const existing = payments.find((p) => p.paymentId === paymentId);
     const verified = check.status === 'SUCCESS';
-
-    if (existing && (verified || check.status === 'FAILED')) {
-      const updated = payments.map((p) =>
-        p.paymentId === paymentId
-          ? {
-              ...p,
-              status: check.status,
-              netAmount: check.netAmount,
-              charged: check.charged,
-              delivered: verified ? true : p.delivered
-            }
-          : p
-      );
-      await saveOrdersLog({ payments: updated });
-    }
-
+    await syncOrderLog(paymentId, check, verified);
     return res.status(200).json({
       paymentId: check.id,
       status: check.status,
@@ -59,7 +64,7 @@ export default async function handler(req, res) {
       mode: cfg.mode
     });
   } catch (err) {
-    return res.status(502).json({
+    return res.status(HTTP_BAD_GATEWAY).json({
       error: 'Vérification SasPay momentanément indisponible.',
       code: err?.name || 'NETWORK_ERROR'
     });

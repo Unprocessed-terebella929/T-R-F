@@ -28,7 +28,7 @@ async function readCatalogStats() {
   }
 }
 
-export default async function handler(req, res) {
+export default async function handler(_req, res) {
   const stats = await readCatalogStats();
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');

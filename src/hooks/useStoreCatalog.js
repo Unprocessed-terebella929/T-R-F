@@ -1,0 +1,135 @@
+import { useEffect, useState } from 'react';
+import {
+  STORAGE_KEYS,
+  readStorage,
+  writeStorage
+} from '../security/vaultCore.js';
+import {
+  pullPublishedState,
+  pushClientEvent
+} from '../security/bridgeClient.js';
+
+const BRIDGE_SYNC_INTERVAL_MS = 12000;
+const ORDER_CODE_MIN = 1000;
+const ORDER_CODE_SPAN = 9000;
+const MAX_SIGNATURES = 50;
+
+function buildOrder(cart, paymentInfo) {
+  const total = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
+  const code = Math.floor(ORDER_CODE_MIN + Math.random() * ORDER_CODE_SPAN);
+  return {
+    id: `TR-2026-${code}`,
+    date: new Date().toISOString().split('T')[0],
+    amount: total,
+    paymentMethod: paymentInfo?.paymentMethod || 'Mobile Money',
+    depositId: paymentInfo?.depositId || '',
+    step: 1
+  };
+}
+
+function applyBridgePayload(payload, setters) {
+  if (Array.isArray(payload.products)) {
+    setters.setProducts(payload.products);
+    writeStorage(STORAGE_KEYS.PRODUCTS, payload.products);
+  }
+  if (Array.isArray(payload.orders)) {
+    setters.setOrders(payload.orders);
+    writeStorage(STORAGE_KEYS.ORDERS, payload.orders);
+  }
+  if (Array.isArray(payload.signatures)) {
+    setters.setSignatures(payload.signatures);
+    writeStorage(STORAGE_KEYS.SIGNATURES, payload.signatures);
+  }
+  if (typeof payload.sealed === 'boolean') {
+    writeStorage(STORAGE_KEYS.SEALED, payload.sealed);
+  }
+}
+
+function useBridgeSync(setProducts, setOrders, setSignatures) {
+  useEffect(() => {
+    let active = true;
+    const syncNow = async () => {
+      try {
+        const payload = await pullPublishedState();
+        if (active && payload) {
+          applyBridgePayload(payload, { setProducts, setOrders, setSignatures });
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    };
+    syncNow();
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') {
+        syncNow();
+      }
+    };
+    window.addEventListener('focus', syncNow);
+    document.addEventListener('visibilitychange', onFocus);
+    const timer = window.setInterval(syncNow, BRIDGE_SYNC_INTERVAL_MS);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', syncNow);
+      document.removeEventListener('visibilitychange', onFocus);
+      window.clearInterval(timer);
+    };
+  }, [setProducts, setOrders, setSignatures]);
+}
+
+export function useStoreState() {
+  const [products, setProducts] = useState(() =>
+    readStorage(STORAGE_KEYS.PRODUCTS, [])
+  );
+  const [cart, setCart] = useState(() => readStorage(STORAGE_KEYS.CART, []));
+  const [orders, setOrders] = useState(() =>
+    readStorage(STORAGE_KEYS.ORDERS, [])
+  );
+  const [signatures, setSignatures] = useState(() =>
+    readStorage(STORAGE_KEYS.SIGNATURES, [])
+  );
+
+  useBridgeSync(setProducts, setOrders, setSignatures);
+
+  const saveProducts = (next) => {
+    setProducts(next);
+    writeStorage(STORAGE_KEYS.PRODUCTS, next);
+  };
+  const addToCart = (item) => {
+    const next = [...cart, item];
+    setCart(next);
+    writeStorage(STORAGE_KEYS.CART, next);
+  };
+  const removeFromCart = (index) => {
+    const next = cart.filter((_, i) => i !== index);
+    setCart(next);
+    writeStorage(STORAGE_KEYS.CART, next);
+  };
+  const completeOrder = (paymentInfo) => {
+    const order = buildOrder(cart, paymentInfo);
+    const next = [order, ...orders];
+    setOrders(next);
+    writeStorage(STORAGE_KEYS.ORDERS, next);
+    setCart([]);
+    writeStorage(STORAGE_KEYS.CART, []);
+    pushClientEvent('order', order);
+  };
+  const addSignature = (entry) => {
+    const next = [entry, ...signatures].slice(0, MAX_SIGNATURES);
+    setSignatures(next);
+    writeStorage(STORAGE_KEYS.SIGNATURES, next);
+    pushClientEvent('signature', entry);
+  };
+
+  return {
+    products,
+    cart,
+    orders,
+    signatures,
+    saveProducts,
+    addToCart,
+    removeFromCart,
+    completeOrder,
+    addSignature
+  };
+}

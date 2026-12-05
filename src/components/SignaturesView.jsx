@@ -10,6 +10,8 @@ const FIELD_CLS = [
   'w-full px-3.5 py-2.5 rounded-xl border border-[#4E4634]/20',
   'bg-white text-xs focus:outline-none focus:border-[#4E4634]'
 ].join(' ');
+const SUBMIT_BTN_CLS =
+  'px-5 py-2.5 min-h-[40px] rounded-full text-xs font-medium btn-limewood';
 
 function InkPicker({ ink, onChange }) {
   return (
@@ -50,6 +52,29 @@ function buildSignatureEntry(author, note, ink) {
   };
 }
 
+function SignatureFields({ author, note, onAuthorChange, onNoteChange }) {
+  return (
+    <>
+      <input
+        type="text"
+        value={author}
+        onChange={(e) => onAuthorChange(e.target.value)}
+        placeholder="Votre nom ou initiales"
+        className={FIELD_CLS}
+        required
+      />
+      <textarea
+        rows={3}
+        value={note}
+        onChange={(e) => onNoteChange(e.target.value)}
+        placeholder="Votre appréciation..."
+        className={FIELD_CLS}
+        required
+      />
+    </>
+  );
+}
+
 function SignatureForm({ onAddSignature }) {
   const [author, setAuthor] = useState('');
   const [note, setNote] = useState('');
@@ -75,28 +100,15 @@ function SignatureForm({ onAddSignature }) {
         <FeatherIcon className="w-4 h-4" />
         <span className="uppercase tracking-[0.16em]">Livre de Signatures</span>
       </div>
-      <input
-        type="text"
-        value={author}
-        onChange={(e) => setAuthor(e.target.value)}
-        placeholder="Votre nom ou initiales"
-        className={FIELD_CLS}
-        required
-      />
-      <textarea
-        rows={3}
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        placeholder="Votre appréciation..."
-        className={FIELD_CLS}
-        required
+      <SignatureFields
+        author={author}
+        note={note}
+        onAuthorChange={setAuthor}
+        onNoteChange={setNote}
       />
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <InkPicker ink={ink} onChange={setInk} />
-        <button
-          type="submit"
-          className="px-5 py-2.5 min-h-[40px] rounded-full text-xs font-medium btn-limewood"
-        >
+        <button type="submit" className={SUBMIT_BTN_CLS}>
           Apposer
         </button>
       </div>
