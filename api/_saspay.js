@@ -105,17 +105,42 @@ function resolveMode(apiKey) {
   return 'UNSET';
 }
 
+function decryptVaultValue(raw) {
+  const val = String(raw || '').trim();
+  if (!val.startsWith('enc:v1:')) {
+    return val;
+  }
+  const secret = (process.env.SESSION_SIGNING_SECRET || '').trim();
+  if (!secret) {
+    return '';
+  }
+  try {
+    const [, , ivHex, tagHex, dataHex] = val.split(':');
+    const key = crypto.createHash('sha256').update(secret).digest();
+    const decipher = crypto.createDecipheriv(
+      'aes-256-gcm',
+      key,
+      Buffer.from(ivHex, 'hex')
+    );
+    decipher.setAuthTag(Buffer.from(tagHex, 'hex'));
+    return Buffer.concat([
+      decipher.update(Buffer.from(dataHex, 'hex')),
+      decipher.final()
+    ]).toString('utf8');
+  } catch {
+    return '';
+  }
+}
+
 export async function resolveSasPay() {
+  const envKey = (process.env.SASPAY_API_KEY || '').trim();
+  const envWh = (process.env.SASPAY_WEBHOOK_SECRET || '').trim();
   const vault = await readVaultJson(VAULT_PATH, {
     apiKey: '',
     webhookSecret: ''
   });
-  const apiKey =
-    String(vault.apiKey || '').trim() ||
-    (process.env.SASPAY_API_KEY || '').trim();
-  const webhookSecret =
-    String(vault.webhookSecret || '').trim() ||
-    (process.env.SASPAY_WEBHOOK_SECRET || '').trim();
+  const apiKey = envKey || decryptVaultValue(vault.apiKey);
+  const webhookSecret = envWh || decryptVaultValue(vault.webhookSecret);
   const mode = resolveMode(apiKey);
   const baseUrl = mode === 'SANDBOX' ? SANDBOX_BASE : LIVE_BASE;
   return { apiKey, webhookSecret, mode, baseUrl, vault };

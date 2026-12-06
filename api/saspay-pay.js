@@ -20,7 +20,31 @@ const MAX_NAME_LEN = 60;
 const MAX_DESC_LEN = 120;
 const MAX_STORED_ORDERS = 200;
 const HTTP_BAD_REQUEST = 400;
+const HTTP_TOO_MANY_REQUESTS = 429;
 const HTTP_SERVER_ERROR = 500;
+const PAY_WINDOW_MS = 600000;
+const MAX_PAY_PER_WINDOW = 12;
+const MAX_RAW_BODY_LEN = 8192;
+
+const payRateMap = new Map();
+
+function checkPayRate(req) {
+  const ip =
+    String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+    String(req.headers['x-real-ip'] || '').trim() ||
+    '0.0.0.0';
+  const now = Date.now();
+  const cur = payRateMap.get(ip);
+  if (!cur || now - cur.start > PAY_WINDOW_MS) {
+    payRateMap.set(ip, { count: 1, start: now });
+    return true;
+  }
+  if (cur.count >= MAX_PAY_PER_WINDOW) {
+    return false;
+  }
+  payRateMap.set(ip, { count: cur.count + 1, start: cur.start });
+  return true;
+}
 
 function parseBody(raw) {
   if (!raw) {
@@ -174,6 +198,14 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Méthode non autorisée.' });
+  }
+  if (typeof req.body === 'string' && req.body.length > MAX_RAW_BODY_LEN) {
+    return res.status(413).json({ error: 'Requête trop volumineuse.' });
+  }
+  if (!checkPayRate(req)) {
+    return res.status(HTTP_TOO_MANY_REQUESTS).json({
+      error: 'Trop de demandes de paiement rapprochées. Patientez quelques minutes.'
+    });
   }
   const input = validatePayRequest(parseBody(req.body));
   if (input.error) {

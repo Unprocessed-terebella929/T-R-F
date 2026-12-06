@@ -140,6 +140,70 @@ function verifyBridgeAuth(req) {
   return Boolean(secret && safeEqual(headerKey, secret));
 }
 
+const EVENT_WINDOW_MS = 600000;
+const MAX_CLIENT_EVENTS = 15;
+const MAX_EVENT_BODY_LEN = 16384;
+const MAX_TEXT_FIELD = 160;
+const MAX_MESSAGE_FIELD = 420;
+const eventRateMap = new Map();
+
+function checkEventRate(req) {
+  const ip =
+    String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
+    String(req.headers['x-real-ip'] || '').trim() ||
+    '0.0.0.0';
+  const now = Date.now();
+  const cur = eventRateMap.get(ip);
+  if (!cur || now - cur.start > EVENT_WINDOW_MS) {
+    eventRateMap.set(ip, { count: 1, start: now });
+    return true;
+  }
+  if (cur.count >= MAX_CLIENT_EVENTS) {
+    return false;
+  }
+  eventRateMap.set(ip, { count: cur.count + 1, start: cur.start });
+  return true;
+}
+
+function cleanStr(val, max = MAX_TEXT_FIELD) {
+  return String(val || '').replace(/[<>]/g, '').trim().slice(0, max);
+}
+
+function sanitizeClientOrder(item) {
+  if (!item || typeof item !== 'object') {
+    return null;
+  }
+  return {
+    id: cleanStr(item.id, 64) || `CMD-${Date.now()}`,
+    customer: cleanStr(item.customer, 80),
+    phone: cleanStr(item.phone, 24),
+    operator: cleanStr(item.operator, 40),
+    totalUsd: Math.max(0, Math.min(Number(item.totalUsd) || 0, 100000)),
+    currency: item.currency === 'CDF' ? 'CDF' : 'USD',
+    status: cleanStr(item.status, 32) || 'en_attente',
+    paymentId: cleanStr(item.paymentId, 80),
+    itemsSummary: cleanStr(item.itemsSummary, MAX_MESSAGE_FIELD),
+    createdAt: cleanStr(item.createdAt, 32) || new Date().toISOString()
+  };
+}
+
+function sanitizeClientSignature(item) {
+  if (!item || typeof item !== 'object') {
+    return null;
+  }
+  const message = cleanStr(item.message || item.note, MAX_MESSAGE_FIELD);
+  if (!message) {
+    return null;
+  }
+  return {
+    id: cleanStr(item.id, 64) || `SIG-${Date.now()}`,
+    author: cleanStr(item.author || item.name, 64) || 'Visiteur',
+    city: cleanStr(item.city, 48) || 'Kinshasa',
+    message,
+    createdAt: cleanStr(item.createdAt, 32) || new Date().toISOString()
+  };
+}
+
 function mergeClientEvent(current, event) {
   const base = current || {
     products: [],
@@ -149,11 +213,19 @@ function mergeClientEvent(current, event) {
     snapshots: [],
     sealed: false
   };
-  if (event.type === 'order' && event.item) {
-    return { ...base, orders: [event.item, ...(base.orders || [])].slice(0, 200) };
+  if (event.type === 'order') {
+    const safeOrder = sanitizeClientOrder(event.item);
+    if (!safeOrder) {
+      return base;
+    }
+    return { ...base, orders: [safeOrder, ...(base.orders || [])].slice(0, 200) };
   }
-  if (event.type === 'signature' && event.item) {
-    const signatures = [event.item, ...(base.signatures || [])].slice(0, 100);
+  if (event.type === 'signature') {
+    const safeSig = sanitizeClientSignature(event.item);
+    if (!safeSig) {
+      return base;
+    }
+    const signatures = [safeSig, ...(base.signatures || [])].slice(0, 100);
     return { ...base, signatures };
   }
   return base;
@@ -179,6 +251,12 @@ async function handlePost(req, cfg, res) {
     return res.status(200).json({ ok: true, mode: 'local', persisted: false });
   }
   if (action === 'client-event') {
+    if (typeof req.body === 'string' && req.body.length > MAX_EVENT_BODY_LEN) {
+      return res.status(413).json({ error: 'Événement trop volumineux.' });
+    }
+    if (!checkEventRate(req)) {
+      return res.status(429).json({ error: 'Trop de requêtes rapprochées.' });
+    }
     const row = await fetchStoreState(cfg);
     const merged = mergeClientEvent(row.payload, body);
     const updatedAt = await upsertStoreState(cfg, merged);
