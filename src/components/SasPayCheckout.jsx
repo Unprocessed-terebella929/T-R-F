@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   SASPAY_OPERATORS,
   initiateSasPayPayment,
+  toTrustedSasPayUrl,
   verifySasPayStatus
 } from '../security/saspayClient.js';
 
@@ -17,8 +18,8 @@ const USSD_SENT_MSG = [
   'Ta référence. Saisissez votre code PIN.'
 ].join(' ');
 const CHECKOUT_OPEN_MSG = [
-  'Finalisez le paiement sur la page sécurisée SasPay. La commande',
-  'se validera automatiquement dès confirmation.'
+  'Cliquez sur « Ouvrir la page de paiement SasPay » ci-dessous pour',
+  'finaliser le règlement sécurisé. Validation automatique dès paiement.'
 ].join(' ');
 const TIMEOUT_MSG = [
   'Délai d’attente écoulé sans confirmation. Si vous venez de',
@@ -407,10 +408,10 @@ async function submitSasPayRequest({ fields, total, items, status, polling }) {
     idempotencyKey: makeIdempotencyKey()
   });
   status.setPaymentId(res.paymentId);
-  if (res.checkoutUrl) {
-    status.setCheckoutUrl(res.checkoutUrl);
+  const safeCheckoutUrl = toTrustedSasPayUrl(res.checkoutUrl);
+  if (safeCheckoutUrl) {
+    status.setCheckoutUrl(safeCheckoutUrl);
     status.setStatusMsg(CHECKOUT_OPEN_MSG);
-    window.open(res.checkoutUrl, '_blank', 'noopener,noreferrer');
   } else {
     status.setStatusMsg(res.instructions || USSD_SENT_MSG);
   }

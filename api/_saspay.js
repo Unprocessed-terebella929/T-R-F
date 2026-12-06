@@ -196,13 +196,37 @@ function buildSoftpayPayload(input) {
   };
 }
 
+const TRUSTED_SASPAY_HOSTS = {
+  'saspay.me': 'https://saspay.me',
+  'app.saspay.me': 'https://app.saspay.me',
+  'pay.saspay.me': 'https://pay.saspay.me',
+  'checkout.saspay.me': 'https://checkout.saspay.me',
+  'sandbox.saspay.me': 'https://sandbox.saspay.me'
+};
+
+function sanitizeCheckoutUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') {
+    return '';
+  }
+  try {
+    const parsed = new URL(rawUrl);
+    const origin = TRUSTED_SASPAY_HOSTS[parsed.hostname.toLowerCase()];
+    if (parsed.protocol !== 'https:' || !origin) {
+      return '';
+    }
+    return `${origin}${parsed.pathname}${parsed.search}`;
+  } catch {
+    return '';
+  }
+}
+
 function formatSoftpayOk(json, idempotencyKey) {
   const d = json.data || json;
   return {
     ok: true,
     id: d.id,
     status: String(d.status || 'PENDING').toUpperCase(),
-    checkoutUrl: d.checkout_url || '',
+    checkoutUrl: sanitizeCheckoutUrl(d.checkout_url),
     instructions: d.instructions || d.message || '',
     idempotencyKey
   };
@@ -245,7 +269,7 @@ function formatCheckoutOk(json) {
     id: d.id,
     slug: d.slug || '',
     status: String(d.status || 'PENDING').toUpperCase(),
-    checkoutUrl: d.checkout_url || ''
+    checkoutUrl: sanitizeCheckoutUrl(d.checkout_url)
   };
 }
 

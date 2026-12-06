@@ -1,5 +1,4 @@
 const SITE_URL = 'https://www.tareference.click';
-const INDEXNOW_KEY = 'a9f3e7c1b4d842099e6f1a2c3d4e5f60';
 const BUCKET_PATH = '/storage/v1/object/trf-state/main.json';
 
 async function readCatalogStats() {
@@ -30,6 +29,17 @@ async function readCatalogStats() {
 
 export default async function handler(_req, res) {
   const stats = await readCatalogStats();
+  const indexToken = (process.env.INDEXNOW_PUBLIC_TOKEN || '').trim();
+  const endpoints = {
+    robots: `${SITE_URL}/robots.txt`,
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    llms: `${SITE_URL}/llms.txt`,
+    manifest: `${SITE_URL}/site.webmanifest`,
+    ogImage: `${SITE_URL}/og-tareference.svg`
+  };
+  if (indexToken) {
+    endpoints.indexNowKey = `${SITE_URL}/${indexToken}.txt`;
+  }
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   return res.status(200).json({
@@ -38,14 +48,7 @@ export default async function handler(_req, res) {
     canonicalUrl: `${SITE_URL}/`,
     locale: 'fr-CD',
     region: 'Kinshasa, République Démocratique du Congo',
-    endpoints: {
-      robots: `${SITE_URL}/robots.txt`,
-      sitemap: `${SITE_URL}/sitemap.xml`,
-      llms: `${SITE_URL}/llms.txt`,
-      manifest: `${SITE_URL}/site.webmanifest`,
-      ogImage: `${SITE_URL}/og-tareference.svg`,
-      indexNowKey: `${SITE_URL}/${INDEXNOW_KEY}.txt`
-    },
+    endpoints,
     routes: [
       '/',
       '/boutique',
