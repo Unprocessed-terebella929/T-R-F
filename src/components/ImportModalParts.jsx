@@ -12,8 +12,8 @@ export function SealedNotice({ count, onFounderReopen }) {
       </h3>
       <p className="text-xs text-[#665E4E] max-w-md mx-auto">
         Vos {count} photo(s) sont publiées sur la vitrine. En tant que Membre
-        Fondateur & PDG (<strong>TRF-PDG-OMEGA-2026</strong>), vous pouvez
-        rouvrir ce canal à tout moment ou basculer vers le Cockpit.
+        Fondateur & PDG muni de votre <strong>Clé Passe-Partout PDG</strong>,
+        vous pouvez rouvrir ce canal à tout moment ou basculer vers le Cockpit.
       </p>
       <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
         {onFounderReopen && (

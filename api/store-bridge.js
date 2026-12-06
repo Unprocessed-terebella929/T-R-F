@@ -33,7 +33,7 @@ function applyCors(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'Content-Type, X-TRF-Bridge-Key, X-TRF-Founder-Key'
+    'Content-Type, X-TRF-Bridge-Key'
   );
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 }
@@ -98,16 +98,44 @@ async function upsertStoreState(cfg, payload) {
   return updatedAt;
 }
 
+const SESSION_TTL_MS = 86400000;
+
+function hasFounderSessionCookie(req) {
+  const secret = (process.env.SESSION_SIGNING_SECRET || '').trim();
+  if (!secret) {
+    return false;
+  }
+  const cookieHeader = String(req.headers.cookie || '');
+  const entry = cookieHeader
+    .split(';')
+    .map((p) => p.trim())
+    .find((p) => p.startsWith('trf_session='));
+  const token = entry ? entry.slice('trf_session='.length) : '';
+  if (!token.includes('.')) {
+    return false;
+  }
+  const [payload, sig] = token.split('.');
+  const expected = crypto
+    .createHmac('sha256', secret)
+    .update(payload)
+    .digest('base64url');
+  if (!safeEqual(sig, expected)) {
+    return false;
+  }
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    const fresh = parsed?.iat && Date.now() - parsed.iat <= SESSION_TTL_MS;
+    return Boolean(fresh && parsed?.founder);
+  } catch {
+    return false;
+  }
+}
+
 function verifyBridgeAuth(req) {
-  const founderHeader = String(req.headers['x-trf-founder-key'] || '').trim();
-  if (founderHeader === 'TRF-PDG-OMEGA-2026') {
+  if (hasFounderSessionCookie(req)) {
     return true;
   }
-  const secret = (
-    process.env.BRIDGE_SYNC_SECRET ||
-    process.env.SESSION_SIGNING_SECRET ||
-    ''
-  ).trim();
+  const secret = (process.env.BRIDGE_SYNC_SECRET || '').trim();
   const headerKey = String(req.headers['x-trf-bridge-key'] || '').trim();
   return Boolean(secret && safeEqual(headerKey, secret));
 }

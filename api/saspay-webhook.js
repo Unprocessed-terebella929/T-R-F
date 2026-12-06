@@ -49,7 +49,7 @@ function isPingEvent(bodyStr, eventName, payload) {
 
 function checkSignature(rawBody, req, secret) {
   if (!secret) {
-    return { ok: true };
+    return { ok: false, error: 'Secret webhook non configuré.' };
   }
   const signature = String(req.headers['x-webhook-signature'] || '').trim();
   const timestamp = String(req.headers['x-webhook-timestamp'] || '').trim();
