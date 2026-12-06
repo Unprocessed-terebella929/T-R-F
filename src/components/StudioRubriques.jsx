@@ -30,11 +30,11 @@ const MULTI_ANGLE_SLOTS = [
 ];
 
 const COMPARE_ROWS = [
-  ['Rotation 360° WebGL', 'Incluse (libre)', 'Incluse (cinématique)'],
+  ['Inspection 3D vitrine', 'Libre (360° Standard)', 'Incluse (HD PBR)'],
+  ['Import nouvelles photos', 'Bloqué (Abonnés)', 'Débloqué (1 à 6 vues)'],
   ['Densité maillage 3D', '2 856 triangles', '14 288 triangles (5×)'],
   ['Résolution texture', '384 px (Standard)', '1 536 px Retina HD'],
   ['Éclairages studio PBR', '1 ambiance neutre', '3 ambiances cinéma'],
-  ['Capture Multi-Angles', '1 photo unique', 'Jusqu’à 6–9 vues 360°'],
   ['Zoom d’inspection', 'Jusqu’à 145 %', 'Jusqu’à 200 % macro']
 ];
 
@@ -70,10 +70,26 @@ function readFileAsDataUrl(file, onDone) {
   reader.readAsDataURL(file);
 }
 
-export function SinglePhotoUploader({ hasCustom, onUpload, onReset }) {
+export function SinglePhotoUploader({ opts }) {
+  const { hdUnlocked, hasCustom, onUpload, onReset, onAskHd } = opts;
+  if (!hdUnlocked) {
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onAskHd}
+          className={`${CHIP_CLS} btn-vintage-ghost inline-flex items-center gap-1.5`}
+        >
+          <span>Importer une photo → 3D (Abonnés 9,50 $)</span>
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <label className={`${CHIP_CLS} btn-limewood cursor-pointer inline-flex items-center`}>
+      <label
+        className={`${CHIP_CLS} btn-limewood cursor-pointer inline-flex items-center`}
+      >
         <span>Importer 1 photo → 3D 360°</span>
         <input
           type="file"

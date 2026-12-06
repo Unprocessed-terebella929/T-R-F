@@ -104,12 +104,12 @@ export function StudioAccessGate({ contextLabel, onUnlocked }) {
           ·⊹ PASS ATELIER HD · 9,50 USD / MOIS ⊹·
         </span>
         <h3 className="font-display text-xl text-[#1C1914]">
-          {contextLabel || 'Passez en Haute Définition Atelier'}
+          {contextLabel || 'Importation 3D réservée aux abonnés'}
         </h3>
         <p className="text-xs text-[#665E4E] leading-relaxed">
-          L’aperçu 1 photo à 360° reste libre en qualité Standard. Le Pass
-          Atelier débloque le maillage HD (5× plus détaillé), les textures
-          1 536 px, 3 éclairages cinéma PBR et la capture Multi-Angles 360°.
+          La visualisation 3D des pièces en vitrine est libre. Pour importer vos
+          propres photos en modélisation 3D (1 photo ou Multi-Angles 360° HD,
+          textures 1 536 px et 3 lumières PBR), activez votre Pass Atelier.
         </p>
       </div>
 

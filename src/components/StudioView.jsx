@@ -35,7 +35,7 @@ const RUBRIQUES = [
   { id: 'specs', label: 'Spécifications & Guide' }
 ];
 
-const EMPTY_ANGLES = ['', '', '', '', '', ''];
+const DEMO_SPECIMEN_IMG = '/icon-512.png';
 
 function StudioRubriqueTabs({ activeTab, hdUnlocked, onChange }) {
   return (
@@ -198,29 +198,26 @@ function StudioSliders({ state, actions, hdUnlocked }) {
   );
 }
 
-function EmptyStagePlaceholder({ onUpload }) {
+function StudioInteractiveStage({ s, profile }) {
   return (
-    <div className="rounded-2xl p-8 bg-[#F4EFE4] border border-dashed border-[#4E4634]/25 text-center space-y-3">
-      <p className="text-[10px] uppercase tracking-[0.2em] text-[#665E4E]">
-        Studio 3D WebGL · 360°
-      </p>
-      <h3 className="font-display text-2xl text-[#1C1914]">
-        Testez la 3D avec une photo
-      </h3>
-      <p className="text-xs text-[#665E4E] max-w-sm mx-auto">
-        Importez une photographie de bijou, montre ou vêtement pour la voir
-        s’animer immédiatement en volume 3D à 360°.
-      </p>
-      <div className="flex justify-center pt-1">
-        <SinglePhotoUploader
-          hasCustom={false}
-          onUpload={onUpload}
-          onReset={() => {}}
-        />
-      </div>
+    <div className={STAGE_CARD_CLS}>
+      <Real3DViewer
+        image={s.displayImage}
+        angles3D={s.displayAngles}
+        spinMode={s.spinMode}
+        autoRotate={s.autoRotate}
+        zoom={s.zoom}
+        relief={s.relief}
+        quality={s.quality}
+        lightPreset={s.lightPreset}
+        speed={s.speed}
+      />
+      <StudioStageInspector s={s} profile={profile} />
     </div>
   );
 }
+
+const EMPTY_ANGLES = ['', '', '', '', '', ''];
 
 function resolveDisplayAngles(rubrique, hdUnlocked, activeMulti, target) {
   if (!hdUnlocked) {
@@ -281,7 +278,8 @@ function useStudioController(activeItem, products) {
     activeMulti,
     target
   );
-  const displayImage = customSingle || target?.image || '';
+  const safeCustom = hdUnlocked ? customSingle : '';
+  const displayImage = safeCustom || target?.image || DEMO_SPECIMEN_IMG;
 
   return {
     ...motion,
@@ -311,12 +309,13 @@ function useStudioController(activeItem, products) {
 }
 
 function StudioStageHeader({ s, profile }) {
-  const heading = s.customSingle
-    ? 'Votre Photo en 3D 360°'
-    : s.target?.title || 'Atelier 3D Interactif';
+  const heading =
+    s.hdUnlocked && s.customSingle
+      ? 'Votre Photo en 3D 360°'
+      : s.target?.title || 'Démonstration Emblème Ta référence';
   const qualityDesc =
     s.quality === 'standard'
-      ? ' · Aperçu libre 360°'
+      ? ' · Consultation libre (import réservé aux abonnés)'
       : ' · Rendu Haute Définition PBR';
   return (
     <div>
@@ -352,9 +351,13 @@ function StudioStageInspector({ s, profile }) {
       />
       {s.rubrique === 'single' && (
         <SinglePhotoUploader
-          hasCustom={Boolean(s.customSingle)}
-          onUpload={s.setCustomSingle}
-          onReset={() => s.setCustomSingle('')}
+          opts={{
+            hdUnlocked: s.hdUnlocked,
+            hasCustom: Boolean(s.hdUnlocked && s.customSingle),
+            onUpload: s.setCustomSingle,
+            onReset: () => s.setCustomSingle(''),
+            onAskHd: () => s.setShowGate(true)
+          }}
         />
       )}
       {s.rubrique === 'multi' && s.hdUnlocked && (
@@ -375,29 +378,6 @@ function StudioStageInspector({ s, profile }) {
         onAskHd={() => s.setShowGate(true)}
       />
       <StudioSliders state={s} actions={s} hdUnlocked={s.hdUnlocked} />
-    </div>
-  );
-}
-
-function StudioInteractiveStage({ s, profile }) {
-  return (
-    <div className={STAGE_CARD_CLS}>
-      {s.displayImage ? (
-        <Real3DViewer
-          image={s.displayImage}
-          angles3D={s.displayAngles}
-          spinMode={s.spinMode}
-          autoRotate={s.autoRotate}
-          zoom={s.zoom}
-          relief={s.relief}
-          quality={s.quality}
-          lightPreset={s.lightPreset}
-          speed={s.speed}
-        />
-      ) : (
-        <EmptyStagePlaceholder onUpload={s.setCustomSingle} />
-      )}
-      <StudioStageInspector s={s} profile={profile} />
     </div>
   );
 }
