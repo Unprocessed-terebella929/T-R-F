@@ -65,8 +65,8 @@ const FAQ_SUMMARY_CLS = [
   'flex items-center justify-between gap-2'
 ].join(' ');
 const GRID_CLS = [
-  'grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5',
-  'gap-2.5 sm:gap-4 lg:gap-5'
+  'grid grid-cols-1 min-[340px]:grid-cols-2 md:grid-cols-3',
+  'xl:grid-cols-4 2xl:grid-cols-5 gap-3 sm:gap-4 lg:gap-5'
 ].join(' ');
 const MAISON_LINK_CLS =
   'underline decoration-[#C2B088] underline-offset-2 text-[#1C1914]';
@@ -218,7 +218,7 @@ function ProductTileDetails({ item, variants, colorIdx, onColorSelect, onAdd }) 
           {item.title}
         </h3>
         {item.description && (
-          <p className="text-[11px] text-[#665E4E] line-clamp-2 leading-relaxed">
+          <p className="text-[11px] text-[#665E4E] line-clamp-2 whitespace-pre-line break-words leading-relaxed">
             {item.description}
           </p>
         )}
@@ -251,7 +251,7 @@ function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
         <button
           type="button"
           onClick={() => onOpenStudio({ ...item, image: activeImage, title: openTitle })}
-          className="aspect-[4/5] bg-[#EAE2D2] overflow-hidden relative"
+          className="w-full block aspect-[4/5] bg-[#EAE2D2] overflow-hidden relative"
         >
           <img
             src={activeImage}
@@ -399,7 +399,11 @@ function filterProducts(products, maison, query, sortBy) {
   const term = query.trim().toLowerCase();
   return products
     .filter((item) => maison === 'tous' || item.category === maison)
-    .filter((item) => item.title.toLowerCase().includes(term))
+    .filter((item) =>
+      `${item.title || ''} ${item.description || ''}`
+        .toLowerCase()
+        .includes(term)
+    )
     .sort((a, b) => {
       if (sortBy === 'asc') {
         return a.price - b.price;

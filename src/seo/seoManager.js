@@ -134,14 +134,57 @@ function setMetaTag(selector, attrName, attrVal, content) {
   el.setAttribute('content', content);
 }
 
-function setCanonical(url) {
-  let link = document.querySelector('link[rel="canonical"]');
+function setLinkHref(selector, rel, href, extra = {}) {
+  let link = document.querySelector(selector);
   if (!link) {
     link = document.createElement('link');
-    link.setAttribute('rel', 'canonical');
+    link.setAttribute('rel', rel);
+    Object.entries(extra).forEach(([k, v]) => link.setAttribute(k, v));
     document.head.appendChild(link);
   }
-  link.setAttribute('href', url);
+  link.setAttribute('href', href);
+}
+
+function setCanonicalAndAlternates(url) {
+  setLinkHref('link[rel="canonical"]', 'canonical', url);
+  setLinkHref('link[rel="alternate"][hreflang="fr-CD"]', 'alternate', url, {
+    hreflang: 'fr-CD'
+  });
+  setLinkHref('link[rel="alternate"][hreflang="fr"]', 'alternate', url, {
+    hreflang: 'fr'
+  });
+  setLinkHref(
+    'link[rel="alternate"][hreflang="x-default"]',
+    'alternate',
+    url,
+    { hreflang: 'x-default' }
+  );
+}
+
+function syncBreadcrumbJsonLd(canonicalUrl, routeTitle, isRoot) {
+  const scriptId = 'trf-dynamic-breadcrumb-ld';
+  const existing = document.getElementById(scriptId);
+  const items = [
+    {
+      '@type': 'ListItem',
+      position: 1,
+      name: 'Accueil — Ta référence.com',
+      item: `${SITE_URL}/`
+    }
+  ];
+  if (!isRoot) {
+    items.push({
+      '@type': 'ListItem',
+      position: 2,
+      name: routeTitle,
+      item: canonicalUrl
+    });
+  }
+  writeCatalogLdScript(scriptId, existing, {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items
+  });
 }
 
 function resolveRouteMetaKey(tab, maison) {
@@ -178,31 +221,71 @@ export function applyRouteSeo(tab, maison = 'tous') {
     'twitter:description',
     meta.description
   );
-  setCanonical(canonicalUrl);
+  setCanonicalAndAlternates(canonicalUrl);
+  syncBreadcrumbJsonLd(canonicalUrl, meta.title, canonicalPath === '/');
 }
+
+const DEFAULT_SHIPPING_DETAILS = {
+  '@type': 'OfferShippingDetails',
+  shippingDestination: {
+    '@type': 'DefinedRegion',
+    addressCountry: 'CD',
+    addressRegion: 'Kinshasa'
+  },
+  deliveryTime: {
+    '@type': 'ShippingDeliveryTime',
+    handlingTime: {
+      '@type': 'QuantitativeValue',
+      minValue: 0,
+      maxValue: 1,
+      unitCode: 'DAY'
+    },
+    transitTime: {
+      '@type': 'QuantitativeValue',
+      minValue: 0,
+      maxValue: 2,
+      unitCode: 'DAY'
+    }
+  }
+};
+
+const DEFAULT_RETURN_POLICY = {
+  '@type': 'MerchantReturnPolicy',
+  applicableCountry: 'CD',
+  returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+  merchantReturnDays: 7,
+  returnMethod: 'https://schema.org/ReturnInStore',
+  returnFees: 'https://schema.org/FreeReturn'
+};
 
 function buildProductListItem(item, idx) {
   const productUrl = `${SITE_URL}/boutique?q=${encodeURIComponent(item.title || '')}`;
+  const hasPublicImg = item.image && !String(item.image).startsWith('data:');
   const productSchema = {
     '@type': 'Product',
     name: item.title || `Pièce #${idx + 1}`,
+    sku: item.id || `TRF-${idx + 1}`,
     description:
       item.description ||
       `${item.title} — Maison ${item.category || 'Sélection'}, Ta référence.com Kinshasa.`,
     category: item.category || 'Sélection',
+    image: hasPublicImg ? item.image : `${SITE_URL}/og-tareference-square.png`,
     brand: { '@type': 'Brand', name: 'Ta référence.com' },
     url: productUrl
   };
-  if (item.image && !String(item.image).startsWith('data:')) {
-    productSchema.image = item.image;
-  }
   if (Number(item.price) > 0) {
     productSchema.offers = {
       '@type': 'Offer',
       priceCurrency: 'USD',
       price: Number(item.price),
-      availability: 'https://schema.org/InStock',
-      url: productUrl
+      itemCondition: 'https://schema.org/NewCondition',
+      availability:
+        Number(item.stock ?? 1) > 0
+          ? 'https://schema.org/InStock'
+          : 'https://schema.org/OutOfStock',
+      url: productUrl,
+      shippingDetails: DEFAULT_SHIPPING_DETAILS,
+      hasMerchantReturnPolicy: DEFAULT_RETURN_POLICY
     };
   }
   return { '@type': 'ListItem', position: idx + 1, item: productSchema };

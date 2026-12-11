@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { MAX_INITIAL_PHOTOS } from '../data/storeCatalog.js';
 import {
   compressImageFile,
+  cryptoIdSuffix,
   isInitialImportSealed,
+  sanitizeLiveText,
+  sanitizeMultilineText,
   sanitizePrice,
   sanitizeText,
   sealInitialImportForever,
@@ -28,10 +31,11 @@ const CLOSE_CLS = [
 async function buildProductFromFile(file, idx) {
   const dataUrl = await compressImageFile(file);
   const clean = sanitizeText(file.name.replace(/\.[^.]+$/, ''), 48);
-  const suffix = Math.random().toString(36).slice(2, 6);
+  const suffix = cryptoIdSuffix(4);
   return {
     id: `REF-${Date.now()}-${idx}-${suffix}`,
     title: clean || 'Pièce sans titre',
+    description: '',
     category: 'bijouterie',
     price: 0,
     image: dataUrl
@@ -115,6 +119,7 @@ function ImportWorkspace({
   note,
   onFiles,
   onUpdate,
+  onBlurField,
   onRemove,
   onClose,
   onSeal
@@ -135,6 +140,7 @@ function ImportWorkspace({
               key={item.id}
               item={item}
               onUpdate={onUpdate}
+              onBlurField={onBlurField}
               onRemove={onRemove}
             />
           ))}
@@ -190,8 +196,27 @@ function updateDraftList(drafts, id, field, value) {
     if (item.id !== id) {
       return item;
     }
+    let val;
+    if (field === 'price') {
+      val = sanitizePrice(value);
+    } else if (field === 'description') {
+      val = sanitizeLiveText(value, 420, true);
+    } else {
+      val = sanitizeLiveText(value, 80, false);
+    }
+    return { ...item, [field]: val };
+  });
+}
+
+function finalizeDraftList(drafts, id, field) {
+  return drafts.map((item) => {
+    if (item.id !== id) {
+      return item;
+    }
     const val =
-      field === 'price' ? sanitizePrice(value) : sanitizeText(value, 60);
+      field === 'description'
+        ? sanitizeMultilineText(item.description, 420)
+        : sanitizeText(item[field], 80);
     return { ...item, [field]: val };
   });
 }
@@ -254,6 +279,8 @@ function useImportDrafts(products, onSaveProducts) {
 
   const handleUpdate = (id, field, value) =>
     commit(updateDraftList(drafts, id, field, value));
+  const handleBlurField = (id, field) =>
+    commit(finalizeDraftList(drafts, id, field));
   const handleRemove = (id) => commit(drafts.filter((item) => item.id !== id));
 
   return {
@@ -264,6 +291,7 @@ function useImportDrafts(products, onSaveProducts) {
     setBusy,
     handleFiles,
     handleUpdate,
+    handleBlurField,
     handleRemove
   };
 }
@@ -314,6 +342,7 @@ export function OneTimeImportPanel({ products, onSaveProducts, onClose }) {
     note: d.note,
     onFiles: d.handleFiles,
     onUpdate: d.handleUpdate,
+    onBlurField: d.handleBlurField,
     onRemove: d.handleRemove,
     onClose,
     onSeal: handleSeal

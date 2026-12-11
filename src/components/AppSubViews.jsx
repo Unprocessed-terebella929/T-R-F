@@ -8,8 +8,11 @@ import { OneTimeImportPanel } from './OneTimeImportPanel.jsx';
 import { ArrowUpIcon } from './Icons.jsx';
 import { BRAND_SLOGAN, COCKPIT_URL } from '../data/storeCatalog.js';
 
-const SHELL_WIDTH =
-  'max-w-6xl xl:max-w-7xl 2xl:max-w-[1520px] mx-auto px-3 sm:px-6 lg:px-8';
+const SHELL_WIDTH = [
+  'max-w-6xl xl:max-w-7xl 2xl:max-w-[1520px] mx-auto',
+  'pl-[max(0.75rem,env(safe-area-inset-left))]',
+  'pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6 lg:px-8'
+].join(' ');
 const MAIN_CLS = `relative z-10 flex-1 w-full ${SHELL_WIDTH} py-4 sm:py-6 lg:py-8`;
 const FOOTER_CLS = [
   'border-t border-[#4E4634]/15 py-5 text-center',
@@ -108,8 +111,7 @@ function SiteFooter({ onNavigate }) {
           </a>
           <a
             href={COCKPIT_URL}
-            target="_blank"
-            rel="nofollow noopener noreferrer"
+            target="_blank" rel="nofollow noopener noreferrer"
             className="hover:text-[#1C1914] transition-colors py-1"
           >
             Gestion ↗

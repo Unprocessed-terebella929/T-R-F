@@ -27,8 +27,7 @@ export function SealedNotice({ count, onFounderReopen }) {
         )}
         <a
           href={COCKPIT_URL}
-          target="_blank"
-          rel="noopener noreferrer"
+          target="_blank" rel="noopener noreferrer"
           className="inline-block px-5 py-2.5 rounded-full text-xs font-medium btn-vintage-ghost"
         >
           Gestion ↗
@@ -73,27 +72,36 @@ export function UnlockForm({
   );
 }
 
-export function DraftRow({ item, onUpdate, onRemove }) {
+export function DraftRow({ item, onUpdate, onBlurField, onRemove }) {
   return (
-    <div className="flex gap-3 p-2.5 rounded-xl border border-[#4E4634]/15 bg-white">
+    <div className="flex gap-3 p-2.5 rounded-xl border border-[#4E4634]/15 bg-white min-w-0">
       <img
         src={item.image}
         alt={item.title}
-        className="w-16 h-20 object-cover rounded-lg bg-[#EAE2D2]"
+        className="w-16 h-20 object-cover rounded-lg bg-[#EAE2D2] shrink-0"
       />
-      <div className="flex-1 space-y-1.5">
+      <div className="flex-1 min-w-0 space-y-1.5">
         <input
           type="text"
           value={item.title}
           onChange={(e) => onUpdate(item.id, 'title', e.target.value)}
+          onBlur={() => onBlurField?.(item.id, 'title')}
           placeholder="Nom de la pièce"
-          className="w-full px-2 py-1 text-xs border rounded-md"
+          className="w-full min-w-0 px-2 py-1 text-xs border rounded-md"
         />
-        <div className="flex gap-1.5">
+        <textarea
+          rows={2}
+          value={item.description || ''}
+          onChange={(e) => onUpdate(item.id, 'description', e.target.value)}
+          onBlur={() => onBlurField?.(item.id, 'description')}
+          placeholder="Descriptif (matière, coupe, finitions...)"
+          className="w-full min-w-0 px-2 py-1 text-[11px] border rounded-md resize-y"
+        />
+        <div className="flex items-center gap-1.5 min-w-0">
           <select
             value={item.category}
             onChange={(e) => onUpdate(item.id, 'category', e.target.value)}
-            className="flex-1 px-2 py-1 text-[11px] border rounded-md bg-white"
+            className="flex-1 min-w-0 px-2 py-1 text-[11px] border rounded-md bg-white"
           >
             {CATEGORIES.map((c) => (
               <option key={c.id} value={c.id}>
@@ -107,12 +115,12 @@ export function DraftRow({ item, onUpdate, onRemove }) {
             value={item.price}
             onChange={(e) => onUpdate(item.id, 'price', e.target.value)}
             placeholder="USD"
-            className="w-20 px-2 py-1 text-[11px] border rounded-md"
+            className="w-20 min-w-0 px-2 py-1 text-[11px] border rounded-md"
           />
           <button
             type="button"
             onClick={() => onRemove(item.id)}
-            className="p-1 text-[#665E4E] hover:text-[#1C1914]"
+            className="p-1 text-[#665E4E] hover:text-[#1C1914] shrink-0"
             aria-label="Retirer"
           >
             <TrashIcon className="w-3.5 h-3.5" />

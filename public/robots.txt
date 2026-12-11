@@ -7,14 +7,36 @@ Allow: /suivi
 Allow: /signatures
 Allow: /llms.txt
 Allow: /sitemap.xml
+Allow: /api/sitemap
 Disallow: /api/auth-gate
-Disallow: /api/pawapay-
+Disallow: /api/saspay-
 Disallow: /api/store-bridge
 
 User-agent: Googlebot
 Allow: /
 
+User-agent: Googlebot-Image
+Allow: /
+
+User-agent: Googlebot-Mobile
+Allow: /
+
+User-agent: Storebot-Google
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
 User-agent: Bingbot
+Allow: /
+
+User-agent: DuckDuckBot
+Allow: /
+
+User-agent: Yandex
 Allow: /
 
 User-agent: OAI-SearchBot
@@ -32,7 +54,16 @@ Allow: /
 User-agent: PerplexityBot
 Allow: /
 
-User-agent: Applebot
+User-agent: Google-Extended
+Allow: /
+
+User-agent: facebookexternalhit
+Allow: /
+
+User-agent: Twitterbot
+Allow: /
+
+User-agent: WhatsApp
 Allow: /
 
 Sitemap: https://www.tareference.click/sitemap.xml

@@ -121,8 +121,7 @@ export function StudioAccessGate({ contextLabel, onUnlocked }) {
         </span>
         <a
           href={COCKPIT_URL}
-          target="_blank"
-          rel="noopener noreferrer"
+          target="_blank" rel="noopener noreferrer"
           className={`${BTN_CLS} btn-vintage-ghost inline-flex items-center`}
         >
           Obtenir mon Pass (9,50 $) ↗

@@ -247,6 +247,9 @@ async function handleGet(cfg, res) {
 async function handlePost(req, cfg, res) {
   const body = parseBody(req.body);
   const action = String(req.query?.action || body?.action || 'sync');
+  if (action !== 'client-event' && !verifyBridgeAuth(req)) {
+    return res.status(401).json({ error: 'Clé de pont non autorisée.' });
+  }
   if (!cfg.url || !cfg.key) {
     return res.status(200).json({ ok: true, mode: 'local', persisted: false });
   }
@@ -261,9 +264,6 @@ async function handlePost(req, cfg, res) {
     const merged = mergeClientEvent(row.payload, body);
     const updatedAt = await upsertStoreState(cfg, merged);
     return res.status(200).json({ ok: true, mode: 'cloud', persisted: true, updatedAt });
-  }
-  if (!verifyBridgeAuth(req)) {
-    return res.status(401).json({ error: 'Clé de pont non autorisée.' });
   }
   const updatedAt = await upsertStoreState(cfg, body.payload || body);
   return res.status(200).json({ ok: true, mode: 'cloud', persisted: true, updatedAt });

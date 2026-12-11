@@ -49,7 +49,10 @@ function makeIdempotencyKey() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
     return crypto.randomUUID();
   }
-  return `trf-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const buf = new Uint8Array(8);
+  globalThis.crypto.getRandomValues(buf);
+  const hex = Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join('');
+  return `trf-${Date.now()}-${hex}`;
 }
 
 function readBuyerProfile() {
@@ -173,8 +176,7 @@ function CheckoutActionLinks({ checkoutUrl, paymentId, busy, onVerify, onCancel 
       {checkoutUrl && (
         <a
           href={checkoutUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+          target="_blank" rel="noopener noreferrer"
           className="block w-full text-center py-2 rounded-xl text-xs font-bold btn-vintage-ghost"
         >
           Ouvrir la page de paiement SasPay ↗

@@ -27,7 +27,7 @@ const THUMB_BASE_CLS = [
   'border-2 shrink-0 transition-transform'
 ].join(' ');
 const SLIDER_LABEL_CLS =
-  'flex items-center justify-between gap-3 text-xs text-[#665E4E]';
+  'flex items-center justify-between gap-2.5 text-xs text-[#665E4E] min-w-0';
 
 const RUBRIQUES = [
   { id: 'single', label: '1 Photo → 3D 360°' },
@@ -68,7 +68,7 @@ function StudioThumbnailStrip({ products, targetId, onSelectItem }) {
     return null;
   }
   return (
-    <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+    <div className="flex items-center gap-2 overflow-x-auto p-1 no-scrollbar">
       {products.map((item) => {
         const active = item.id === targetId;
         const border = active
@@ -152,8 +152,9 @@ function MotionControlBar({ state, actions }) {
 
 function StudioSliders({ state, actions, hdUnlocked }) {
   const maxZoom = hdUnlocked ? 2.0 : 1.45;
+  const rangeCls = 'flex-1 min-w-0 max-w-[9.5rem] accent-[#4E4634]';
   return (
-    <div className="space-y-2 max-w-xs">
+    <div className="space-y-2 w-full max-w-xs min-w-0">
       <label className={SLIDER_LABEL_CLS}>
         <span className="shrink-0">Zoom ({Math.round(state.zoom * 100)}%)</span>
         <input
@@ -163,7 +164,7 @@ function StudioSliders({ state, actions, hdUnlocked }) {
           step="0.05"
           value={Math.min(state.zoom, maxZoom)}
           onChange={(e) => actions.setZoom(Number(e.target.value))}
-          className="w-36 accent-[#4E4634]"
+          className={rangeCls}
         />
       </label>
       <label className={SLIDER_LABEL_CLS}>
@@ -177,7 +178,7 @@ function StudioSliders({ state, actions, hdUnlocked }) {
           step="0.1"
           value={state.relief}
           onChange={(e) => actions.setRelief(Number(e.target.value))}
-          className="w-36 accent-[#4E4634]"
+          className={rangeCls}
         />
       </label>
       <label className={SLIDER_LABEL_CLS}>
@@ -191,7 +192,7 @@ function StudioSliders({ state, actions, hdUnlocked }) {
           step="0.1"
           value={state.speed}
           onChange={(e) => actions.setSpeed(Number(e.target.value))}
-          className="w-36 accent-[#4E4634]"
+          className={rangeCls}
         />
       </label>
     </div>

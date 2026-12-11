@@ -3,15 +3,33 @@ const BUCKET_PATH = '/storage/v1/object/trf-state/main.json';
 const TIMEOUT_MS = 6000;
 
 const STATIC_ROUTES = [
-  { path: '/', changefreq: 'daily', priority: '1.0' },
-  { path: '/boutique', changefreq: 'daily', priority: '0.95' },
+  {
+    path: '/',
+    changefreq: 'daily',
+    priority: '1.0',
+    image: `${SITE_URL}/og-tareference.png`,
+    title: 'Ta référence.com — L’essentiel, bien choisi. | Kinshasa, RDC'
+  },
+  {
+    path: '/boutique',
+    changefreq: 'daily',
+    priority: '0.95',
+    image: `${SITE_URL}/og-tareference-square.png`,
+    title: 'Boutique Ta référence.com — Sélection complète à Kinshasa'
+  },
   { path: '/maison/bijouterie', changefreq: 'daily', priority: '0.9' },
   { path: '/maison/horlogerie', changefreq: 'daily', priority: '0.9' },
   { path: '/maison/maroquinerie', changefreq: 'daily', priority: '0.9' },
   { path: '/maison/textiles', changefreq: 'daily', priority: '0.9' },
-  { path: '/studio', changefreq: 'weekly', priority: '0.8' },
-  { path: '/suivi', changefreq: 'weekly', priority: '0.7' },
-  { path: '/signatures', changefreq: 'weekly', priority: '0.75' }
+  {
+    path: '/studio',
+    changefreq: 'weekly',
+    priority: '0.85',
+    image: `${SITE_URL}/tv-banner-1280x720.png`,
+    title: 'Studio d’examen 3D Volumétrique — Ta référence.com'
+  },
+  { path: '/suivi', changefreq: 'weekly', priority: '0.75' },
+  { path: '/signatures', changefreq: 'weekly', priority: '0.8' }
 ];
 
 function escapeXml(value) {
@@ -61,39 +79,68 @@ async function fetchPublishedProducts() {
   }
 }
 
+function buildHreflangLinks(fullUrl) {
+  const safe = escapeXml(fullUrl);
+  return [
+    `    <xhtml:link rel="alternate" hreflang="fr-CD" href="${safe}" />`,
+    `    <xhtml:link rel="alternate" hreflang="fr" href="${safe}" />`,
+    `    <xhtml:link rel="alternate" hreflang="x-default" href="${safe}" />`
+  ].join('\n');
+}
+
+function buildImageNode(imageUrl, title) {
+  if (!imageUrl || String(imageUrl).startsWith('data:')) {
+    return '';
+  }
+  return (
+    `\n    <image:image>\n` +
+    `      <image:loc>${escapeXml(imageUrl)}</image:loc>\n` +
+    `      <image:title>${escapeXml(title || 'Ta référence.com')}</image:title>\n` +
+    `    </image:image>`
+  );
+}
+
 export default async function handler(_req, res) {
   const today = new Date().toISOString().split('T')[0];
   const { products, updatedAt } = await fetchPublishedProducts();
   const lastmod = updatedAt ? String(updatedAt).split('T')[0] : today;
 
-  const entries = STATIC_ROUTES.map(
-    (route) =>
+  const entries = STATIC_ROUTES.map((route) => {
+    const fullUrl = `${SITE_URL}${route.path}`;
+    const imgXml = buildImageNode(route.image, route.title);
+    return (
       `  <url>\n` +
-      `    <loc>${escapeXml(`${SITE_URL}${route.path}`)}</loc>\n` +
+      `    <loc>${escapeXml(fullUrl)}</loc>\n` +
+      `${buildHreflangLinks(fullUrl)}\n` +
       `    <lastmod>${escapeXml(lastmod)}</lastmod>\n` +
       `    <changefreq>${route.changefreq}</changefreq>\n` +
-      `    <priority>${route.priority}</priority>\n` +
+      `    <priority>${route.priority}</priority>${imgXml}\n` +
       `  </url>`
-  );
+    );
+  });
 
   for (const item of products) {
     const slug = slugify(item?.title || item?.id);
     if (!slug) {
       continue;
     }
+    const loc = `${SITE_URL}/boutique?q=${encodeURIComponent(item.title || slug)}`;
+    const imgXml = buildImageNode(item?.image, item?.title);
     entries.push(
       `  <url>\n` +
-        `    <loc>${escapeXml(`${SITE_URL}/boutique?q=${encodeURIComponent(item.title || slug)}`)}</loc>\n` +
+        `    <loc>${escapeXml(loc)}</loc>\n` +
         `    <lastmod>${escapeXml(lastmod)}</lastmod>\n` +
         `    <changefreq>weekly</changefreq>\n` +
-        `    <priority>0.85</priority>\n` +
+        `    <priority>0.85</priority>${imgXml}\n` +
         `  </url>`
     );
   }
 
   const xml =
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
-    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n` +
+    `        xmlns:xhtml="http://www.w3.org/1999/xhtml"\n` +
+    `        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n` +
     `${entries.join('\n')}\n` +
     `</urlset>\n`;
 

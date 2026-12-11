@@ -11,6 +11,33 @@ const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_DIMENSION = 900;
 
+export function cryptoIdSuffix(len = 4) {
+  const bytes = new Uint8Array(len);
+  globalThis.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => (b % 36).toString(36)).join('');
+}
+
+export function sanitizeLiveText(value, maxLen = 90, multiline = false) {
+  const base = String(value ?? '')
+    .replace(/[<>]/g, '')
+    .replace(/\r\n?/g, '\n');
+  const cleaned = multiline
+    ? base.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    : base.replace(/[\u0000-\u001F]+/g, ' ');
+  return cleaned.slice(0, maxLen);
+}
+
+export function sanitizeMultilineText(value, maxLen = 420) {
+  return String(value ?? '')
+    .replace(/[<>]/g, '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, maxLen);
+}
+
 export function sanitizeText(value, maxLen = 90) {
   return String(value || '')
     .replace(/[<>]/g, '')

@@ -1,0 +1,5 @@
+Contact: https://www.tareference.click/signatures
+Canonical: https://www.tareference.click/.well-known/security.txt
+Preferred-Languages: fr, en
+Policy: https://www.tareference.click/llms.txt
+Expires: 2027-12-31T23:59:59.000Z

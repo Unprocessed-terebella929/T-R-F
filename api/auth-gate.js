@@ -3,8 +3,8 @@ import crypto from 'node:crypto';
 const TIMEOUT_MS = 8000;
 const RING_PATH = '/storage/v1/object/trf-state/auth-ring.json';
 const COOKIE_MAX_AGE = 86400;
-const RATE_WINDOW_MS = 600000;
-const MAX_AUTH_ATTEMPTS = 10;
+const RATE_WINDOW_MS = 900000;
+const MAX_AUTH_ATTEMPTS = 5;
 const HTTP_BAD_REQUEST = 400;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_METHOD_NOT_ALLOWED = 405;
@@ -95,6 +95,9 @@ function createSignedCookie(role, secret) {
 async function findActiveSubscription(submitted) {
   const url = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
   const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!url || !key) {
+    return null;
+  }
   const resp = await fetch(`${url}${RING_PATH}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
     signal: AbortSignal.timeout(TIMEOUT_MS)
@@ -118,6 +121,7 @@ async function verifySubscriberAccess(submitted, ip, rateState, secret, res) {
     res.setHeader('Set-Cookie', createSignedCookie(found.tier, secret));
     return res.status(200).json({ ok: true, role: found.tier });
   } catch {
+    recordFailure(ip, rateState);
     return res
       .status(HTTP_BAD_GATEWAY)
       .json({ error: 'Vérification indisponible.' });

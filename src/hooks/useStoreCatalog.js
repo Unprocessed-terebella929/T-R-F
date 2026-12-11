@@ -14,9 +14,15 @@ const ORDER_CODE_MIN = 1000;
 const ORDER_CODE_SPAN = 9000;
 const MAX_SIGNATURES = 50;
 
+function randomOrderCode() {
+  const arr = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(arr);
+  return ORDER_CODE_MIN + (arr[0] % ORDER_CODE_SPAN);
+}
+
 function buildOrder(cart, paymentInfo) {
   const total = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
-  const code = Math.floor(ORDER_CODE_MIN + Math.random() * ORDER_CODE_SPAN);
+  const code = randomOrderCode();
   return {
     id: `TR-2026-${code}`,
     date: new Date().toISOString().split('T')[0],

@@ -35,7 +35,12 @@ export default async function handler(_req, res) {
     sitemap: `${SITE_URL}/sitemap.xml`,
     llms: `${SITE_URL}/llms.txt`,
     manifest: `${SITE_URL}/site.webmanifest`,
-    ogImage: `${SITE_URL}/og-tareference.svg`
+    browserconfig: `${SITE_URL}/browserconfig.xml`,
+    securityTxt: `${SITE_URL}/.well-known/security.txt`,
+    ogImage: `${SITE_URL}/og-tareference.png`,
+    ogImageSquare: `${SITE_URL}/og-tareference-square.png`,
+    tvBanner: `${SITE_URL}/tv-banner-1280x720.png`,
+    safariPinnedTab: `${SITE_URL}/safari-pinned-tab.svg`
   };
   if (indexToken) {
     endpoints.indexNowKey = `${SITE_URL}/${indexToken}.txt`;
@@ -48,6 +53,14 @@ export default async function handler(_req, res) {
     canonicalUrl: `${SITE_URL}/`,
     locale: 'fr-CD',
     region: 'Kinshasa, République Démocratique du Congo',
+    platforms: [
+      'Google Search & Discover',
+      'Apple Safari (iOS, iPadOS, macOS)',
+      'Opera (Mobile, Desktop, Speed Dial, TV)',
+      'Android Chrome & PWA',
+      'Windows / Edge Desktop',
+      'Smart TV (Google TV, Android TV, WebOS, Tizen)'
+    ],
     endpoints,
     routes: [
       '/',

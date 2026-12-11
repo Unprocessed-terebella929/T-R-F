@@ -34,9 +34,9 @@ const QUALITY_BADGE_CLS = [
   'text-[9.5px] font-bold uppercase tracking-[0.14em] backdrop-blur-sm'
 ].join(' ');
 const HINT_CLS = [
-  'pointer-events-none absolute bottom-2.5 right-3 text-[9.5px]',
-  'uppercase tracking-[0.14em] text-[#665E4E] bg-[#FAF7F0]/75',
-  'backdrop-blur-sm px-2.5 py-0.5 rounded-full border border-[#4E4634]/12'
+  'pointer-events-none absolute bottom-2.5 right-3 max-w-[calc(100%-1.5rem)] truncate',
+  'text-[9.5px] uppercase tracking-[0.14em] text-[#665E4E] bg-[#FAF7F0]/80',
+  'backdrop-blur-sm px-2.5 py-0.5 rounded-full border border-[#4E4634]/15'
 ].join(' ');
 const SHADOW_CLS = [
   'pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2',
@@ -236,7 +236,7 @@ export function Real3DViewer({
   quality = 'standard',
   lightPreset = 0,
   speed = 1,
-  heightClass = 'h-[340px] sm:h-[420px] lg:h-[460px]'
+  heightClass = 'h-[300px] min-[390px]:h-[340px] sm:h-[410px] lg:h-[460px] 2xl:h-[520px]'
 }) {
   const sources = resolveImageSources(image, angles3D);
   const viewer = useWebGLViewer({

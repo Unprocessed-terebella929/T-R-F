@@ -40,7 +40,7 @@ const GOTHIC_TRIBAL_T_PATH = [
 
 const LOGO_SVG_CLS = [
   'self-start h-7 min-[380px]:h-8 sm:h-9 lg:h-10',
-  'w-auto select-none overflow-visible'
+  'w-auto max-w-[54vw] sm:max-w-none select-none overflow-hidden'
 ].join(' ');
 const LOGO_PATH_CLS =
   'transition-transform duration-500 ease-out origin-left group-hover:scale-[1.015]';
@@ -58,8 +58,10 @@ const HEADER_BASE_CLS = [
 ].join(' ');
 const BAR_ROW_CLS = [
   'max-w-6xl xl:max-w-7xl 2xl:max-w-[1520px] mx-auto',
-  'px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5',
-  'flex items-center justify-between gap-2 sm:gap-3'
+  'pl-[max(0.75rem,env(safe-area-inset-left))]',
+  'pr-[max(0.75rem,env(safe-area-inset-right))]',
+  'sm:px-6 lg:px-8 py-2.5 sm:py-3.5',
+  'flex items-center justify-between gap-2 sm:gap-3 min-w-0'
 ].join(' ');
 const CART_BTN_CLS = [
   'inline-flex items-center justify-center gap-1.5',
@@ -118,7 +120,7 @@ function LogoDotSuffix() {
 function LogoMarkSvg() {
   return (
     <svg
-      viewBox="0 0 212 58"
+      viewBox="0 0 218 58"
       preserveAspectRatio="xMinYMid meet"
       className={LOGO_SVG_CLS}
       aria-label="Ta référence.com"
@@ -162,10 +164,24 @@ function tabHref(tabId) {
   return tabId === 'boutique' ? '/' : `/${tabId}`;
 }
 
+function handleTvArrowNav(event, activeTab, onChangeTab) {
+  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') {
+    return;
+  }
+  event.preventDefault();
+  const idx = NAV_TABS.findIndex((t) => t.id === activeTab);
+  const step = event.key === 'ArrowRight' ? 1 : -1;
+  const next = NAV_TABS[(idx + step + NAV_TABS.length) % NAV_TABS.length];
+  if (next) {
+    onChangeTab(next.id);
+  }
+}
+
 function DesktopNav({ activeTab, onChangeTab }) {
   return (
     <nav
       aria-label="Navigation principale"
+      onKeyDown={(e) => handleTvArrowNav(e, activeTab, onChangeTab)}
       className="hidden lg:flex items-center gap-1.5 shrink-0"
     >
       {NAV_TABS.map((tab) => {
@@ -198,6 +214,7 @@ function MobileTabletBottomNav({ activeTab, onChangeTab, hidden }) {
   return (
     <nav
       aria-label="Navigation mobile et tablette"
+      onKeyDown={(e) => handleTvArrowNav(e, activeTab, onChangeTab)}
       className={`mobile-bottom-dock lg:hidden ${slideCls}`}
     >
       <div className="grid grid-cols-4 gap-1">
@@ -231,8 +248,7 @@ function HeaderActions({ cartCount, onOpenCart }) {
     <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
       <a
         href={COCKPIT_URL}
-        target="_blank"
-        rel="noopener noreferrer"
+        target="_blank" rel="noopener noreferrer"
         className={COCKPIT_CLS}
       >
         <span>Gestion</span>

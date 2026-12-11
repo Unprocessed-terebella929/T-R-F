@@ -34,6 +34,19 @@
   --ink-muted: #665e4e;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
 html {
   scroll-behavior: smooth;
   max-width: 100%;
@@ -86,10 +99,24 @@ body {
   }
 }
 
-/* Anneau de focus haute visibilité (clavier & télécommande Smart TV) */
+/* Anneau de focus haute visibilité (clavier Mac/Desktop & télécommande Smart TV) */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid var(--limewood);
+  outline: 2.5px solid var(--limewood-deep);
   outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(194, 176, 136, 0.42);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  html body *,
+  html body *::before,
+  html body *::after {
+    transition-duration: 0ms;
+    animation-duration: 0ms;
+  }
 }
 
 /* Barres de défilement discrètes aux teintes Limewood */
