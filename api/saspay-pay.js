@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { createBoundedRateLimiter } from './_scaleCache.js';
 import {
   SASPAY_NETWORKS,
   createCheckoutSession,
@@ -23,28 +24,14 @@ const HTTP_BAD_REQUEST = 400;
 const HTTP_TOO_MANY_REQUESTS = 429;
 const HTTP_SERVER_ERROR = 500;
 const PAY_WINDOW_MS = 600000;
-const MAX_PAY_PER_WINDOW = 12;
+const MAX_PAY_PER_WINDOW = 25;
 const MAX_RAW_BODY_LEN = 8192;
 
-const payRateMap = new Map();
-
-function checkPayRate(req) {
-  const ip =
-    String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
-    String(req.headers['x-real-ip'] || '').trim() ||
-    '0.0.0.0';
-  const now = Date.now();
-  const cur = payRateMap.get(ip);
-  if (!cur || now - cur.start > PAY_WINDOW_MS) {
-    payRateMap.set(ip, { count: 1, start: now });
-    return true;
-  }
-  if (cur.count >= MAX_PAY_PER_WINDOW) {
-    return false;
-  }
-  payRateMap.set(ip, { count: cur.count + 1, start: cur.start });
-  return true;
-}
+const checkPayRate = createBoundedRateLimiter({
+  windowMs: PAY_WINDOW_MS,
+  maxPerClient: MAX_PAY_PER_WINDOW,
+  maxPerIp: 400
+});
 
 function parseBody(raw) {
   if (!raw) {

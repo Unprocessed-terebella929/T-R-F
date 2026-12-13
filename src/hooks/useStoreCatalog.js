@@ -9,7 +9,8 @@ import {
   pushClientEvent
 } from '../security/bridgeClient.js';
 
-const BRIDGE_SYNC_INTERVAL_MS = 12000;
+const BRIDGE_SYNC_INTERVAL_MS = 30000;
+const BRIDGE_JITTER_MS = 5000;
 const ORDER_CODE_MIN = 1000;
 const ORDER_CODE_SPAN = 9000;
 const MAX_SIGNATURES = 50;
@@ -55,9 +56,15 @@ function useBridgeSync(setProducts, setOrders, setSignatures) {
   useEffect(() => {
     let active = true;
     const syncNow = async () => {
+      if (
+        typeof document !== 'undefined' &&
+        document.visibilityState === 'hidden'
+      ) {
+        return null;
+      }
       try {
         const payload = await pullPublishedState();
-        if (active && payload) {
+        if (active && payload && !payload.unchanged) {
           applyBridgePayload(payload, { setProducts, setOrders, setSignatures });
         }
       } catch {
@@ -71,9 +78,11 @@ function useBridgeSync(setProducts, setOrders, setSignatures) {
         syncNow();
       }
     };
+    const interval =
+      BRIDGE_SYNC_INTERVAL_MS + Math.floor(Math.random() * BRIDGE_JITTER_MS);
     window.addEventListener('focus', syncNow);
     document.addEventListener('visibilitychange', onFocus);
-    const timer = window.setInterval(syncNow, BRIDGE_SYNC_INTERVAL_MS);
+    const timer = window.setInterval(syncNow, interval);
     return () => {
       active = false;
       window.removeEventListener('focus', syncNow);

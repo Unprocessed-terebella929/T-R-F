@@ -1,5 +1,6 @@
+import { getCoalescedStoreState } from './_scaleCache.js';
+
 const SITE_URL = 'https://www.tareference.click';
-const BUCKET_PATH = '/storage/v1/object/trf-state/main.json';
 
 async function readCatalogStats() {
   const url = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
@@ -8,15 +9,8 @@ async function readCatalogStats() {
     return { productsCount: 0, signaturesCount: 0, updatedAt: null };
   }
   try {
-    const resp = await fetch(`${url}${BUCKET_PATH}`, {
-      method: 'GET',
-      headers: { apikey: key, Authorization: `Bearer ${key}` },
-      signal: AbortSignal.timeout(5000)
-    });
-    if (!resp.ok) {
-      return { productsCount: 0, signaturesCount: 0, updatedAt: null };
-    }
-    const payload = await resp.json();
+    const entry = await getCoalescedStoreState({ url, key });
+    const payload = entry?.payload;
     return {
       productsCount: Array.isArray(payload?.products) ? payload.products.length : 0,
       signaturesCount: Array.isArray(payload?.signatures) ? payload.signatures.length : 0,

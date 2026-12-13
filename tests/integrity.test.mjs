@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  isEditorialAlignedNote,
   sanitizeLiveText,
   sanitizeMultilineText,
   sanitizeText
 } from '../src/security/vaultCore.js';
 import sitemapHandler from '../api/sitemap.js';
+import { buildSculptedSolid } from '../src/utils/webgl3dEngine.js';
+import { QUALITY_PROFILES } from '../src/utils/webgl3dShaders.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -87,4 +90,35 @@ test('Dynamic XML Sitemap renders valid hreflang and Google Image extensions', a
   assert.ok(body.includes('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"'));
   assert.ok(body.includes('hreflang="fr-CD"'));
   assert.ok(body.includes('og-tareference.png'));
+});
+
+test('Borderless 3D silhouette mesh culls transparent background quads without rectangular frame', () => {
+  const profile = QUALITY_PROFILES.standard;
+  const w = profile.gridX + 1;
+  const h = profile.gridY + 1;
+  const depth = new Float32Array(w * h);
+  const mask = new Float32Array(w * h);
+  // Only center 40% circle belongs to the product; outer borders are 0 (transparent)
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const dx = (x / (w - 1)) * 2 - 1;
+      const dy = (y / (h - 1)) * 2 - 1;
+      const inside = Math.hypot(dx, dy) < 0.45;
+      mask[y * w + x] = inside ? 1 : 0;
+      depth[y * w + x] = inside ? 0.6 : 0;
+    }
+  }
+  const solid = buildSculptedSolid({ depth, mask, aspectW: 0.9, aspectH: 0.9 }, 1.1, profile);
+  const fullRectIndices = profile.gridX * profile.gridY * 12;
+  assert.ok(solid.indices.length > 0 && solid.indices.length < fullRectIndices * 0.45, 'Background triangles must be culled');
+  assert.equal(solid.positions[2], 0, 'Outer corner Z thickness must pinch to 0 (no rectangular slab)');
+
+  const viewerSrc = fs.readFileSync(path.join(ROOT, 'src', 'components', 'Real3DViewer.jsx'), 'utf8');
+  assert.ok(!viewerSrc.includes('border border-[#4E4634]'), 'Real3DViewer stage must have zero obstructing border');
+});
+
+test('Editorial review alignment filter accepts genuine appreciation and rejects off-brand noise', () => {
+  assert.equal(isEditorialAlignedNote('Rendu 3D flottant impeccable et cuir très soigné.').ok, true);
+  assert.equal(isEditorialAlignedNote('Visitez https://spam-casino.com vite').ok, false);
+  assert.equal(isEditorialAlignedNote('C est nul et moche').ok, false);
 });

@@ -1,12 +1,31 @@
 import crypto from 'node:crypto';
+import {
+  createBoundedRateLimiter,
+  enqueueCoalescedMutation,
+  getCoalescedStoreState,
+  putFullStoreState
+} from './_scaleCache.js';
 
-const TIMEOUT_MS = 10000;
-const BUCKET_PATH = '/storage/v1/object/trf-state/main.json';
 const ALLOWED_ORIGINS = [
   'https://tareference.click',
   'https://www.tareference.click',
   'https://cockpit.tareference.click'
 ];
+
+const SESSION_TTL_MS = 86400000;
+const EVENT_WINDOW_MS = 600000;
+// CGNAT-safe rate limits: 40 actions/10min per device, up to 800 actions/10min per shared mobile carrier IP
+const checkEventRate = createBoundedRateLimiter({
+  windowMs: EVENT_WINDOW_MS,
+  maxPerClient: 40,
+  maxPerIp: 800
+});
+
+const MAX_EVENT_BODY_LEN = 16384;
+const MAX_TEXT_FIELD = 160;
+const MAX_MESSAGE_FIELD = 420;
+const OFF_BRAND_RE =
+  /https?:\/\/|\bwww\.|\b(arnaque|nul|horrible|moche|pourri|merde|scam|fake|spam|casino|crypto)\b|(.)\2{5,}/i;
 
 function parseBody(raw) {
   if (!raw) {
@@ -28,14 +47,15 @@ function applyCors(req, res) {
   const valid = ALLOWED_ORIGINS.includes(origin) || (extra && origin === extra);
   if (valid) {
     res.setHeader('Access-Control-Allow-Origin', origin);
-    res.setHeader('Vary', 'Origin');
+    res.setHeader('Vary', 'Origin, Accept-Encoding');
+  } else {
+    res.setHeader('Vary', 'Accept-Encoding');
   }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'Content-Type, X-TRF-Bridge-Key'
+    'Content-Type, X-TRF-Bridge-Key, X-TRF-Client-Id, If-None-Match'
   );
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 }
 
 function safeEqual(a, b) {
@@ -53,52 +73,6 @@ function readSupabaseConfig() {
     key: (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim()
   };
 }
-
-function storageHeaders(key, extra = {}) {
-  return {
-    apikey: key,
-    Authorization: `Bearer ${key}`,
-    ...extra
-  };
-}
-
-const HTTP_NOT_FOUND = 404;
-
-async function fetchStoreState(cfg) {
-  const resp = await fetch(`${cfg.url}${BUCKET_PATH}`, {
-    method: 'GET',
-    headers: storageHeaders(cfg.key),
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  });
-  if (resp.status === HTTP_NOT_FOUND) {
-    return { payload: null, updatedAt: null };
-  }
-  if (!resp.ok) {
-    throw new Error('Lecture Supabase Storage impossible.');
-  }
-  const payload = await resp.json();
-  return { payload, updatedAt: payload?.updatedAt || null };
-}
-
-async function upsertStoreState(cfg, payload) {
-  const updatedAt = new Date().toISOString();
-  const body = JSON.stringify({ ...payload, updatedAt });
-  const resp = await fetch(`${cfg.url}${BUCKET_PATH}`, {
-    method: 'POST',
-    headers: storageHeaders(cfg.key, {
-      'Content-Type': 'application/json',
-      'x-upsert': 'true'
-    }),
-    body,
-    signal: AbortSignal.timeout(TIMEOUT_MS)
-  });
-  if (!resp.ok) {
-    throw new Error('Écriture Supabase Storage impossible.');
-  }
-  return updatedAt;
-}
-
-const SESSION_TTL_MS = 86400000;
 
 function hasFounderSessionCookie(req) {
   const secret = (process.env.SESSION_SIGNING_SECRET || '').trim();
@@ -123,7 +97,9 @@ function hasFounderSessionCookie(req) {
     return false;
   }
   try {
-    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    const parsed = JSON.parse(
+      Buffer.from(payload, 'base64url').toString('utf8')
+    );
     const fresh = parsed?.iat && Date.now() - parsed.iat <= SESSION_TTL_MS;
     return Boolean(fresh && parsed?.founder);
   } catch {
@@ -140,31 +116,6 @@ function verifyBridgeAuth(req) {
   return Boolean(secret && safeEqual(headerKey, secret));
 }
 
-const EVENT_WINDOW_MS = 600000;
-const MAX_CLIENT_EVENTS = 15;
-const MAX_EVENT_BODY_LEN = 16384;
-const MAX_TEXT_FIELD = 160;
-const MAX_MESSAGE_FIELD = 420;
-const eventRateMap = new Map();
-
-function checkEventRate(req) {
-  const ip =
-    String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
-    String(req.headers['x-real-ip'] || '').trim() ||
-    '0.0.0.0';
-  const now = Date.now();
-  const cur = eventRateMap.get(ip);
-  if (!cur || now - cur.start > EVENT_WINDOW_MS) {
-    eventRateMap.set(ip, { count: 1, start: now });
-    return true;
-  }
-  if (cur.count >= MAX_CLIENT_EVENTS) {
-    return false;
-  }
-  eventRateMap.set(ip, { count: cur.count + 1, start: cur.start });
-  return true;
-}
-
 function cleanStr(val, max = MAX_TEXT_FIELD) {
   return String(val || '').replace(/[<>]/g, '').trim().slice(0, max);
 }
@@ -173,16 +124,20 @@ function sanitizeClientOrder(item) {
   if (!item || typeof item !== 'object') {
     return null;
   }
+  const rawTotal = Number(item.totalUsd ?? item.amount) || 0;
   return {
     id: cleanStr(item.id, 64) || `CMD-${Date.now()}`,
     customer: cleanStr(item.customer, 80),
     phone: cleanStr(item.phone, 24),
-    operator: cleanStr(item.operator, 40),
-    totalUsd: Math.max(0, Math.min(Number(item.totalUsd) || 0, 100000)),
+    operator: cleanStr(item.operator || item.paymentMethod, 40),
+    totalUsd: Math.max(0, Math.min(rawTotal, 100000)),
+    amount: Math.max(0, Math.min(rawTotal, 100000)),
     currency: item.currency === 'CDF' ? 'CDF' : 'USD',
     status: cleanStr(item.status, 32) || 'en_attente',
-    paymentId: cleanStr(item.paymentId, 80),
+    paymentId: cleanStr(item.paymentId || item.depositId, 80),
     itemsSummary: cleanStr(item.itemsSummary, MAX_MESSAGE_FIELD),
+    date: cleanStr(item.date, 16) || new Date().toISOString().split('T')[0],
+    step: Math.min(4, Math.max(1, Number(item.step) || 1)),
     createdAt: cleanStr(item.createdAt, 32) || new Date().toISOString()
   };
 }
@@ -191,16 +146,29 @@ function sanitizeClientSignature(item) {
   if (!item || typeof item !== 'object') {
     return null;
   }
-  const message = cleanStr(item.message || item.note, MAX_MESSAGE_FIELD);
-  if (!message) {
+  const text = cleanStr(item.note || item.message, MAX_MESSAGE_FIELD);
+  if (!text || text.length < 4 || OFF_BRAND_RE.test(text)) {
     return null;
   }
+  const iso = cleanStr(item.createdAt, 32) || new Date().toISOString();
+  const date = cleanStr(item.date, 16) || iso.slice(0, 10);
+  const rawInk = cleanStr(item.ink, 16);
+  const ink = /^#[0-9a-fA-F]{3,8}$/.test(rawInk) ? rawInk : '#1C1914';
+  const stars = Math.min(5, Math.max(4, Number(item.stars) || 5));
+
   return {
-    id: cleanStr(item.id, 64) || `SIG-${Date.now()}`,
+    id:
+      cleanStr(item.id, 64) ||
+      `SIG-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
     author: cleanStr(item.author || item.name, 64) || 'Visiteur',
     city: cleanStr(item.city, 48) || 'Kinshasa',
-    message,
-    createdAt: cleanStr(item.createdAt, 32) || new Date().toISOString()
+    note: text,
+    message: text,
+    aspect: cleanStr(item.aspect, 48) || 'Sélection Maison',
+    stars,
+    ink,
+    date,
+    createdAt: iso
   };
 }
 
@@ -218,33 +186,66 @@ function mergeClientEvent(current, event) {
     if (!safeOrder) {
       return base;
     }
-    return { ...base, orders: [safeOrder, ...(base.orders || [])].slice(0, 200) };
+    return {
+      ...base,
+      orders: [safeOrder, ...(base.orders || [])].slice(0, 250)
+    };
   }
   if (event.type === 'signature') {
     const safeSig = sanitizeClientSignature(event.item);
     if (!safeSig) {
       return base;
     }
-    const signatures = [safeSig, ...(base.signatures || [])].slice(0, 100);
-    return { ...base, signatures };
+    const existing = (base.signatures || []).filter((s) => s.id !== safeSig.id);
+    return {
+      ...base,
+      signatures: [safeSig, ...existing].slice(0, 150)
+    };
   }
   return base;
 }
 
-async function handleGet(cfg, res) {
+async function handleGet(req, cfg, res) {
   if (!cfg.url || !cfg.key) {
+    res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json({ mode: 'local', synced: false, payload: null });
   }
-  const row = await fetchStoreState(cfg);
-  return res.status(200).json({
-    mode: 'cloud',
-    synced: true,
-    updatedAt: row.updatedAt,
-    payload: row.payload
-  });
+
+  const entry = await getCoalescedStoreState(cfg);
+  res.setHeader(
+    'Cache-Control',
+    'public, max-age=2, s-maxage=8, stale-while-revalidate=60'
+  );
+  if (entry.etag) {
+    res.setHeader('ETag', entry.etag);
+  }
+
+  const ifNoneMatch = String(req.headers['if-none-match'] || '').trim();
+  if (ifNoneMatch && ifNoneMatch === entry.etag) {
+    return res.status(304).end();
+  }
+
+  const since = String(req.query?.since || '').trim();
+  if (since && entry.updatedAt && since === entry.updatedAt) {
+    return res.status(200).json({
+      mode: 'cloud',
+      synced: true,
+      unchanged: true,
+      updatedAt: entry.updatedAt
+    });
+  }
+
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  const acceptEnc = String(req.headers['accept-encoding'] || '');
+  if (acceptEnc.includes('gzip') && entry.gzipBuffer) {
+    res.setHeader('Content-Encoding', 'gzip');
+    return res.status(200).send(entry.gzipBuffer);
+  }
+  return res.status(200).send(entry.jsonString);
 }
 
 async function handlePost(req, cfg, res) {
+  res.setHeader('Cache-Control', 'no-store');
   const body = parseBody(req.body);
   const action = String(req.query?.action || body?.action || 'sync');
   if (action !== 'client-event' && !verifyBridgeAuth(req)) {
@@ -260,13 +261,23 @@ async function handlePost(req, cfg, res) {
     if (!checkEventRate(req)) {
       return res.status(429).json({ error: 'Trop de requêtes rapprochées.' });
     }
-    const row = await fetchStoreState(cfg);
-    const merged = mergeClientEvent(row.payload, body);
-    const updatedAt = await upsertStoreState(cfg, merged);
-    return res.status(200).json({ ok: true, mode: 'cloud', persisted: true, updatedAt });
+    const saved = await enqueueCoalescedMutation(cfg, (current) =>
+      mergeClientEvent(current, body)
+    );
+    return res.status(200).json({
+      ok: true,
+      mode: 'cloud',
+      persisted: true,
+      updatedAt: saved.updatedAt
+    });
   }
-  const updatedAt = await upsertStoreState(cfg, body.payload || body);
-  return res.status(200).json({ ok: true, mode: 'cloud', persisted: true, updatedAt });
+  const saved = await putFullStoreState(cfg, body.payload || body);
+  return res.status(200).json({
+    ok: true,
+    mode: 'cloud',
+    persisted: true,
+    updatedAt: saved.updatedAt
+  });
 }
 
 export default async function handler(req, res) {
@@ -277,7 +288,7 @@ export default async function handler(req, res) {
   const cfg = readSupabaseConfig();
   try {
     if (req.method === 'GET') {
-      return await handleGet(cfg, res);
+      return await handleGet(req, cfg, res);
     }
     if (req.method === 'POST') {
       return await handlePost(req, cfg, res);

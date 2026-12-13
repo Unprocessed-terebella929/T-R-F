@@ -1,6 +1,6 @@
+import { getCoalescedStoreState } from './_scaleCache.js';
+
 const SITE_URL = 'https://www.tareference.click';
-const BUCKET_PATH = '/storage/v1/object/trf-state/main.json';
-const TIMEOUT_MS = 6000;
 
 const STATIC_ROUTES = [
   {
@@ -58,18 +58,8 @@ async function fetchPublishedProducts() {
     return { products: [], updatedAt: null };
   }
   try {
-    const resp = await fetch(`${url}${BUCKET_PATH}`, {
-      method: 'GET',
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`
-      },
-      signal: AbortSignal.timeout(TIMEOUT_MS)
-    });
-    if (!resp.ok) {
-      return { products: [], updatedAt: null };
-    }
-    const payload = await resp.json();
+    const entry = await getCoalescedStoreState({ url, key });
+    const payload = entry?.payload;
     return {
       products: Array.isArray(payload?.products) ? payload.products : [],
       updatedAt: payload?.updatedAt || null

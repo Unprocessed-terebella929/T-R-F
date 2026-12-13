@@ -11,8 +11,8 @@ import {
 import { QUALITY_PROFILES } from '../utils/webgl3dShaders.js';
 
 const STAGE_CARD_CLS = [
-  'archival-card rounded-2xl p-3.5 sm:p-5 lg:p-7',
-  'grid grid-cols-1 md:grid-cols-2 gap-5 lg:gap-8 items-start'
+  'py-2 sm:py-4',
+  'grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-10 items-center'
 ].join(' ');
 const TAB_BTN_CLS = [
   'px-3.5 py-2 min-h-[38px] rounded-full text-xs font-medium',
@@ -146,6 +146,15 @@ function MotionControlBar({ state, actions }) {
       >
         {state.autoRotate ? 'Pause' : 'Animer'}
       </button>
+      <button
+        type="button"
+        onClick={actions.toggleCutout}
+        className={`${CTRL_BTN_CLS} ${
+          state.autoCutout ? 'btn-limewood' : 'btn-vintage-ghost'
+        }`}
+      >
+        {state.autoCutout ? 'Flottaison sans fond ✓' : 'Fond original'}
+      </button>
     </div>
   );
 }
@@ -212,8 +221,11 @@ function StudioInteractiveStage({ s, profile }) {
         quality={s.quality}
         lightPreset={s.lightPreset}
         speed={s.speed}
+        autoCutout={s.autoCutout}
       />
-      <StudioStageInspector s={s} profile={profile} />
+      <div className="archival-card rounded-2xl p-4 sm:p-5 lg:p-6">
+        <StudioStageInspector s={s} profile={profile} />
+      </div>
     </div>
   );
 }
@@ -240,10 +252,11 @@ function resolveSourceCount(angles, image) {
 function useStudioMotionControls() {
   const [spinMode, setSpinMode] = useState('360');
   const [autoRotate, setAutoRotate] = useState(true);
-  const [zoom, setZoom] = useState(1.04);
+  const [zoom, setZoom] = useState(1.06);
   const [relief, setRelief] = useState(1.05);
   const [lightPreset, setLightPreset] = useState(0);
   const [speed, setSpeed] = useState(1);
+  const [autoCutout, setAutoCutout] = useState(true);
   return {
     spinMode,
     setSpinMode,
@@ -256,7 +269,9 @@ function useStudioMotionControls() {
     lightPreset,
     setLightPreset,
     speed,
-    setSpeed
+    setSpeed,
+    autoCutout,
+    toggleCutout: () => setAutoCutout((prev) => !prev)
   };
 }
 

@@ -242,6 +242,14 @@ function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
   const openTitle = activeColor ? `${item.title} (${activeColor})` : item.title;
   const cartTitle = activeColor ? `${item.title} · ${activeColor}` : item.title;
 
+  const isFloating3D = Boolean(item.studio3d?.enabled);
+  const stageBgCls = isFloating3D
+    ? 'bg-transparent p-3'
+    : 'bg-[#EAE2D2]';
+  const imgFitCls = isFloating3D
+    ? 'object-contain drop-shadow-md'
+    : 'object-cover';
+
   return (
     <Reveal delay={(index % 3) * 80}>
       <article
@@ -251,14 +259,14 @@ function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
         <button
           type="button"
           onClick={() => onOpenStudio({ ...item, image: activeImage, title: openTitle })}
-          className="w-full block aspect-[4/5] bg-[#EAE2D2] overflow-hidden relative"
+          className={`w-full block aspect-[4/5] ${stageBgCls} overflow-hidden relative`}
         >
           <img
             src={activeImage}
             alt={`${item.title} — ${item.category || 'Sélection'} · Ta référence.com Kinshasa`}
             loading="lazy"
             decoding="async"
-            className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+            className={`w-full h-full ${imgFitCls} transition-transform duration-500 hover:scale-105`}
           />
         </button>
         <ProductTileDetails

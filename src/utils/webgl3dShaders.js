@@ -1,21 +1,21 @@
 export const QUALITY_PROFILES = {
   standard: {
-    gridX: 34,
-    gridY: 42,
-    maxTexSize: 384,
-    maxDpr: 1,
-    reliefScale: 0.2,
-    triangles: 2856,
-    label: 'Standard · Découverte'
+    gridX: 46,
+    gridY: 56,
+    maxTexSize: 512,
+    maxDpr: 1.5,
+    reliefScale: 0.22,
+    triangles: 5152,
+    label: 'Standard · Flottant Sans Cadre'
   },
   hd: {
-    gridX: 76,
-    gridY: 94,
+    gridX: 88,
+    gridY: 108,
     maxTexSize: 1536,
     maxDpr: 2,
-    reliefScale: 0.31,
-    triangles: 14288,
-    label: 'HD Atelier · 4K PBR'
+    reliefScale: 0.32,
+    triangles: 19008,
+    label: 'HD Atelier · Détourage 4K PBR'
   }
 };
 
@@ -41,7 +41,6 @@ precision mediump float;
 uniform sampler2D uTexA;
 uniform sampler2D uTexB;
 uniform float uBlend;
-uniform float uIsEdge;
 uniform float uLightPreset;
 uniform float uQuality;
 uniform float uTime;
@@ -51,49 +50,55 @@ varying vec3 vPos;
 void main() {
   vec4 colA = texture2D(uTexA, vUv);
   vec4 colB = texture2D(uTexB, vUv);
-  vec3 base = mix(colA.rgb, colB.rgb, uBlend);
+  vec4 texel = mix(colA, colB, uBlend);
+
+  if (texel.a < 0.035) {
+    discard;
+  }
+  float silhouetteAlpha = smoothstep(0.035, 0.22, texel.a);
+  vec3 base = texel.rgb;
 
   vec3 n = normalize(vNorm);
+  if (!gl_FrontFacing) {
+    n = -n;
+  }
   vec3 viewDir = vec3(0.0, 0.0, 1.0);
   float sweep = sin(uTime * 0.9) * 0.25 * uQuality;
-  vec3 keyLight = normalize(vec3(0.55 + sweep, 0.72, 0.85));
-  vec3 fillLight = normalize(vec3(-0.75, 0.25, 0.55));
+  vec3 keyLight = normalize(vec3(0.52 + sweep, 0.74, 0.86));
+  vec3 fillLight = normalize(vec3(-0.72, 0.28, 0.58));
 
   float diffKey = max(dot(n, keyLight), 0.0);
   float diffFill = max(dot(n, fillLight), 0.0);
   vec3 halfVec = normalize(keyLight + viewDir);
-  float shininess = mix(18.0, 48.0, uQuality);
-  float specGain = mix(0.14, 0.32, uQuality);
+  float shininess = mix(22.0, 52.0, uQuality);
+  float specGain = mix(0.14, 0.30, uQuality);
   float spec = pow(max(dot(n, halfVec), 0.0), shininess) * specGain;
-  float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 2.6) * 0.24;
+  float fresnel = pow(1.0 - max(dot(n, viewDir), 0.0), 2.5) * 0.22;
 
-  vec3 keyTint = vec3(1.03, 1.0, 0.96);
-  vec3 fillTint = vec3(1.02, 0.95, 0.92);
-  vec3 rimTint = vec3(0.92, 0.84, 0.76);
-  float ambGain = 0.54;
+  vec3 keyTint = vec3(1.03, 1.0, 0.97);
+  vec3 fillTint = vec3(1.01, 0.96, 0.93);
+  vec3 rimTint = vec3(0.94, 0.87, 0.78);
+  float ambGain = 0.56;
 
   if (uLightPreset > 0.5 && uLightPreset < 1.5) {
     keyTint = vec3(1.12, 1.01, 0.84);
     fillTint = vec3(0.98, 0.9, 0.78);
     rimTint = vec3(1.0, 0.86, 0.58);
-    ambGain = 0.48;
+    ambGain = 0.5;
   } else if (uLightPreset >= 1.5) {
-    keyTint = vec3(0.95, 0.98, 1.08);
-    fillTint = vec3(0.84, 0.88, 0.98);
-    rimTint = vec3(0.82, 0.9, 1.0);
-    ambGain = 0.4;
+    keyTint = vec3(0.96, 0.99, 1.08);
+    fillTint = vec3(0.86, 0.9, 0.98);
+    rimTint = vec3(0.84, 0.91, 1.0);
+    ambGain = 0.44;
   }
 
   vec3 lit = base * ambGain
-    + base * diffKey * 0.58 * keyTint
-    + base * diffFill * 0.25 * fillTint
-    + rimTint * fresnel * mix(0.6, 1.15, uQuality)
+    + base * diffKey * 0.56 * keyTint
+    + base * diffFill * 0.24 * fillTint
+    + rimTint * fresnel * mix(0.55, 1.1, uQuality)
     + keyTint * spec;
 
-  if (uIsEdge > 0.5) {
-    lit = mix(lit * 0.72, vec3(0.32, 0.28, 0.22), 0.35);
-  }
-  gl_FragColor = vec4(lit, 1.0);
+  gl_FragColor = vec4(lit, silhouetteAlpha);
 }
 `;
 
@@ -151,7 +156,7 @@ export function mat4Multiply(a, b) {
   return out;
 }
 
-export function buildModelView(yawRad, pitchRad, zoom) {
+export function buildModelView(yawRad, pitchRad, zoom, floatY = 0) {
   const cy = Math.cos(yawRad);
   const sy = Math.sin(yawRad);
   const cx = Math.cos(pitchRad);
@@ -163,7 +168,7 @@ export function buildModelView(yawRad, pitchRad, zoom) {
     1, 0, 0, 0, 0, cx, sx, 0, 0, -sx, cx, 0, 0, 0, 0, 1
   ]);
   const trans = new Float32Array([
-    zoom, 0, 0, 0, 0, zoom, 0, 0, 0, 0, zoom, 0, 0, 0, -3.15, 1
+    zoom, 0, 0, 0, 0, zoom, 0, 0, 0, 0, zoom, 0, 0, floatY, -3.1, 1
   ]);
   const rot = mat4Multiply(rotX, rotY);
   const mv = mat4Multiply(trans, rot);
@@ -175,21 +180,24 @@ export function buildModelView(yawRad, pitchRad, zoom) {
   return { mv, normMat };
 }
 
-function resizeTextureCanvas(img, maxTexSize) {
-  const w = img.naturalWidth || img.width || maxTexSize;
-  const h = img.naturalHeight || img.height || maxTexSize;
+function resizeTransparentCanvas(source, maxTexSize) {
+  const w = source.naturalWidth || source.width || maxTexSize;
+  const h = source.naturalHeight || source.height || maxTexSize;
   const scale = Math.min(1, maxTexSize / Math.max(w, h));
   const c = document.createElement('canvas');
   c.width = Math.max(64, Math.round(w * scale));
   c.height = Math.max(64, Math.round(h * scale));
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.drawImage(source, 0, 0, c.width, c.height);
   return c;
 }
 
-export function uploadTexture(gl, img, maxTexSize) {
-  const source = resizeTextureCanvas(img, maxTexSize || 1024);
+export function uploadTexture(gl, imgOrCanvas, maxTexSize) {
+  const source = resizeTransparentCanvas(imgOrCanvas, maxTexSize || 1024);
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);

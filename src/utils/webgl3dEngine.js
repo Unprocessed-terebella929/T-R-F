@@ -1,3 +1,4 @@
+import { isolateProductCanvas } from './productMatting.js';
 import {
   QUALITY_PROFILES,
   buildModelView,
@@ -5,122 +6,167 @@ import {
   mat4Perspective
 } from './webgl3dShaders.js';
 
-const ASPECT_W = 0.82;
-const ASPECT_H = 1.04;
-const BASE_THICKNESS = 0.045;
-const BACK_RELIEF_RATIO = 0.72;
+const MAX_WORLD_AXIS = 0.96;
+const CONTOUR_PINCH_THICK = 0.008;
+const BACK_RELIEF_RATIO = 0.82;
 const FOV_DEGREES = 38;
 const NEAR_CLIP = 0.1;
 const FAR_CLIP = 25;
+const MASK_CULL_THRESHOLD = 0.025;
 
-function sampleCornerBg(data, w, h) {
-  const corners = [0, (w - 1) * 4, (h - 1) * w * 4, (h * w - 1) * 4];
-  let r = 0;
-  let g = 0;
-  let b = 0;
-  corners.forEach((idx) => {
-    r += data[idx];
-    g += data[idx + 1];
-    b += data[idx + 2];
-  });
-  return { r: r / 4, g: g / 4, b: b / 4 };
-}
-
-function buildRawDepth(data, dims, bg) {
-  const { w, h } = dims;
-  const raw = new Float32Array(w * h);
-  for (let y = 0; y < h; y += 1) {
-    const ny = (y / (h - 1)) * 2 - 1;
-    const domeY = Math.max(0, 1 - ny * ny);
-    for (let x = 0; x < w; x += 1) {
-      const nx = (x / (w - 1)) * 2 - 1;
-      const domeX = Math.max(0, 1 - nx * nx);
-      const idx = (y * w + x) * 4;
-      const r = data[idx];
-      const g = data[idx + 1];
-      const b = data[idx + 2];
-      const a = data[idx + 3] / 255;
-      const distBg =
-        Math.hypot(r - bg.r, g - bg.g, b - bg.b) / (255 * Math.SQRT2);
-      const fgMask = Math.min(1, Math.max(0.18, distBg * 2.4)) * a;
-      const luma = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-      const dome = Math.pow(Math.max(0, domeX * domeY), 0.58);
-      raw[y * w + x] = dome * (0.48 + 0.52 * fgMask) + luma * 0.16 * dome;
-    }
+function computeGeodesicDome(mask, w, h) {
+  const total = w * h;
+  let dist = new Float32Array(total);
+  for (let i = 0; i < total; i += 1) {
+    dist[i] = mask[i] > 0.1 ? 1.0 : 0.0;
   }
-  return raw;
-}
-
-function averageNeighbors(grid, x, y) {
-  const { src, w, h } = grid;
-  let sum = 0;
-  let cnt = 0;
-  for (let dy = -1; dy <= 1; dy += 1) {
-    const ny = y + dy;
-    if (ny < 0 || ny >= h) {
-      continue;
-    }
-    for (let dx = -1; dx <= 1; dx += 1) {
-      const nx = x + dx;
-      if (nx >= 0 && nx < w) {
-        sum += src[ny * w + nx];
-        cnt += 1;
+  const passes = Math.max(8, Math.round(Math.min(w, h) * 0.22));
+  for (let p = 0; p < passes; p += 1) {
+    const next = new Float32Array(total);
+    for (let y = 1; y < h - 1; y += 1) {
+      for (let x = 1; x < w - 1; x += 1) {
+        const idx = y * w + x;
+        if (mask[idx] <= 0.08) {
+          next[idx] = 0;
+          continue;
+        }
+        const minOrth = Math.min(
+          dist[idx - 1],
+          dist[idx + 1],
+          dist[idx - w],
+          dist[idx + w]
+        );
+        const minDiag = Math.min(
+          dist[idx - w - 1],
+          dist[idx - w + 1],
+          dist[idx + w - 1],
+          dist[idx + w + 1]
+        );
+        next[idx] = Math.min(minOrth + 1.0, minDiag + 1.414);
       }
     }
+    dist = next;
   }
-  return sum / cnt;
+
+  let maxD = 0.001;
+  for (let i = 0; i < total; i += 1) {
+    if (dist[i] > maxD) {
+      maxD = dist[i];
+    }
+  }
+  const dome = new Float32Array(total);
+  for (let i = 0; i < total; i += 1) {
+    dome[i] = Math.pow(dist[i] / maxD, 0.58);
+  }
+  return dome;
 }
 
-function blurDepthPass(src, dst, dims) {
-  const { w, h } = dims;
-  const grid = { src, w, h };
+function blurScalarPass(src, dst, w, h) {
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
-      dst[y * w + x] = averageNeighbors(grid, x, y);
+      let sum = 0;
+      let cnt = 0;
+      for (let dy = -1; dy <= 1; dy += 1) {
+        const ny = y + dy;
+        if (ny < 0 || ny >= h) continue;
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const nx = x + dx;
+          if (nx >= 0 && nx < w) {
+            sum += src[ny * w + nx];
+            cnt += 1;
+          }
+        }
+      }
+      dst[y * w + x] = sum / cnt;
     }
   }
 }
 
-export function computeDepthMap(img, profile) {
+export function prepareIsolatedFrames(imgs, profile, autoCutout = true) {
+  return imgs.map((im) =>
+    isolateProductCanvas(im, profile.maxTexSize, autoCutout)
+  );
+}
+
+export function computeDepthMap(isolatedSource, profile) {
   const w = profile.gridX + 1;
   const h = profile.gridY + 1;
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext('2d');
-  ctx.drawImage(img, 0, 0, w, h);
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(isolatedSource, 0, 0, w, h);
   const { data } = ctx.getImageData(0, 0, w, h);
-  const dims = { w, h };
-  const raw = buildRawDepth(data, dims, sampleCornerBg(data, w, h));
-  const smooth = new Float32Array(w * h);
-  blurDepthPass(raw, smooth, dims);
-  blurDepthPass(smooth, raw, dims);
-  return raw;
+
+  const total = w * h;
+  const mask = new Float32Array(total);
+  const luma = new Float32Array(total);
+
+  for (let i = 0; i < total; i += 1) {
+    const idx = i * 4;
+    mask[i] = data[idx + 3] / 255;
+    luma[i] = (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
+  }
+
+  const dome = computeGeodesicDome(mask, w, h);
+  const rawDepth = new Float32Array(total);
+  for (let i = 0; i < total; i += 1) {
+    const m = Math.pow(mask[i], 0.75);
+    rawDepth[i] = m * (dome[i] * 0.8 + luma[i] * 0.2 * Math.max(0.25, dome[i]));
+  }
+
+  const smooth = new Float32Array(total);
+  blurScalarPass(rawDepth, smooth, w, h);
+  blurScalarPass(smooth, rawDepth, w, h);
+
+  const srcW = isolatedSource.width || w;
+  const srcH = isolatedSource.height || h;
+  const ratio = srcW / Math.max(1, srcH);
+  const aspectW = ratio >= 1 ? MAX_WORLD_AXIS : MAX_WORLD_AXIS * ratio;
+  const aspectH = ratio >= 1 ? MAX_WORLD_AXIS / ratio : MAX_WORLD_AXIS;
+
+  return { depth: rawDepth, mask, aspectW, aspectH };
 }
 
-function pushFaceVertices(mesh, grid, opts) {
+function pushSilhouetteFaceVertices(mesh, grid, opts) {
   const { positions, uvs } = mesh;
-  const { depthMap, w, h } = grid;
+  const { depth, mask, w, h, aspectW, aspectH } = grid;
   for (let y = 0; y < h; y += 1) {
     const v = y / (h - 1);
-    const py = (0.5 - v) * 2 * ASPECT_H;
+    const py = (0.5 - v) * 2 * aspectH;
     for (let x = 0; x < w; x += 1) {
       const u = x / (w - 1);
-      const px = (u - 0.5) * 2 * ASPECT_W;
-      const pz =
-        opts.zSign * (BASE_THICKNESS + depthMap[y * w + x] * opts.scaleZ);
-      positions.push(px, py, pz);
+      const px = (u - 0.5) * 2 * aspectW;
+      const idx = y * w + x;
+      const m = mask[idx];
+      // Taper thickness to 0 right at the product silhouette contour: zero rectangular slab edge!
+      const halfZ =
+        m <= MASK_CULL_THRESHOLD
+          ? 0
+          : m * CONTOUR_PINCH_THICK + depth[idx] * opts.scaleZ;
+      positions.push(px, py, opts.zSign * halfZ);
       uvs.push(opts.flipU ? 1 - u : u, v);
     }
   }
 }
 
-function pushFaceTriangles(indices, grid, face) {
-  const { w, h } = grid;
+function pushCulledSilhouetteTriangles(indices, grid, face) {
+  const { mask, w, h } = grid;
   const { offset, flip } = face;
   for (let y = 0; y < h - 1; y += 1) {
     for (let x = 0; x < w - 1; x += 1) {
-      const i0 = offset + y * w + x;
+      const base = y * w + x;
+      const maxMask = Math.max(
+        mask[base],
+        mask[base + 1],
+        mask[base + w],
+        mask[base + w + 1]
+      );
+      if (maxMask < MASK_CULL_THRESHOLD) {
+        continue;
+      }
+      const i0 = offset + base;
       const i1 = i0 + 1;
       const i2 = i0 + w;
       const i3 = i2 + 1;
@@ -133,56 +179,30 @@ function pushFaceTriangles(indices, grid, face) {
   }
 }
 
-function pushSideEdges(indices, grid, backOffset) {
-  const { w, h } = grid;
-  for (let x = 0; x < w - 1; x += 1) {
-    const tf0 = x;
-    const tf1 = x + 1;
-    indices.push(tf0, tf1, backOffset + tf0, tf1, backOffset + tf1, backOffset + tf0);
-    const bf0 = (h - 1) * w + x;
-    const bf1 = bf0 + 1;
-    indices.push(bf0, backOffset + bf0, bf1, bf1, backOffset + bf0, backOffset + bf1);
-  }
-  for (let y = 0; y < h - 1; y += 1) {
-    const lf0 = y * w;
-    const lf1 = (y + 1) * w;
-    indices.push(lf0, backOffset + lf0, lf1, lf1, backOffset + lf0, backOffset + lf1);
-    const rf0 = y * w + (w - 1);
-    const rf1 = (y + 1) * w + (w - 1);
-    indices.push(rf0, rf1, backOffset + rf0, rf1, backOffset + rf1, backOffset + rf0);
-  }
-}
-
-function addTriangleNormal(normals, positions, tri) {
-  const { ia, ib, ic } = tri;
-  const ax = positions[ib] - positions[ia];
-  const ay = positions[ib + 1] - positions[ia + 1];
-  const az = positions[ib + 2] - positions[ia + 2];
-  const bx = positions[ic] - positions[ia];
-  const by = positions[ic + 1] - positions[ia + 1];
-  const bz = positions[ic + 2] - positions[ia + 2];
-  const nx = ay * bz - az * by;
-  const ny = az * bx - ax * bz;
-  const nz = ax * by - ay * bx;
-  normals[ia] += nx;
-  normals[ia + 1] += ny;
-  normals[ia + 2] += nz;
-  normals[ib] += nx;
-  normals[ib + 1] += ny;
-  normals[ib + 2] += nz;
-  normals[ic] += nx;
-  normals[ic + 1] += ny;
-  normals[ic + 2] += nz;
-}
-
 function computeVertexNormals(positions, indices) {
   const normals = new Float32Array(positions.length);
   for (let i = 0; i < indices.length; i += 3) {
-    addTriangleNormal(normals, positions, {
-      ia: indices[i] * 3,
-      ib: indices[i + 1] * 3,
-      ic: indices[i + 2] * 3
-    });
+    const ia = indices[i] * 3;
+    const ib = indices[i + 1] * 3;
+    const ic = indices[i + 2] * 3;
+    const ax = positions[ib] - positions[ia];
+    const ay = positions[ib + 1] - positions[ia + 1];
+    const az = positions[ib + 2] - positions[ia + 2];
+    const bx = positions[ic] - positions[ia];
+    const by = positions[ic + 1] - positions[ia + 1];
+    const bz = positions[ic + 2] - positions[ia + 2];
+    const nx = ay * bz - az * by;
+    const ny = az * bx - ax * bz;
+    const nz = ax * by - ay * bx;
+    normals[ia] += nx;
+    normals[ia + 1] += ny;
+    normals[ia + 2] += nz;
+    normals[ib] += nx;
+    normals[ib + 1] += ny;
+    normals[ib + 2] += nz;
+    normals[ic] += nx;
+    normals[ic + 1] += ny;
+    normals[ic + 2] += nz;
   }
   for (let i = 0; i < normals.length; i += 3) {
     const len = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1;
@@ -193,33 +213,47 @@ function computeVertexNormals(positions, indices) {
   return normals;
 }
 
-export function buildSculptedSolid(depthMap, reliefStrength, profile) {
+export function buildSculptedSolid(depthData, reliefStrength, profile) {
   const w = profile.gridX + 1;
   const h = profile.gridY + 1;
+  const isLegacyArray = depthData instanceof Float32Array;
+  const depth = isLegacyArray ? depthData : depthData.depth;
+  const mask = isLegacyArray
+    ? new Float32Array(w * h).fill(1)
+    : depthData.mask;
+  const aspectW = isLegacyArray ? 0.86 : depthData.aspectW;
+  const aspectH = isLegacyArray ? 0.96 : depthData.aspectH;
+
   const maxRelief = profile.reliefScale * reliefStrength;
   const mesh = { positions: [], uvs: [] };
-  const grid = { depthMap, w, h };
+  const grid = { depth, mask, w, h, aspectW, aspectH };
   const indices = [];
 
-  pushFaceVertices(mesh, grid, { zSign: 1, scaleZ: maxRelief, flipU: false });
-  pushFaceVertices(mesh, grid, {
+  pushSilhouetteFaceVertices(mesh, grid, {
+    zSign: 1,
+    scaleZ: maxRelief,
+    flipU: false
+  });
+  pushSilhouetteFaceVertices(mesh, grid, {
     zSign: -1,
     scaleZ: maxRelief * BACK_RELIEF_RATIO,
     flipU: true
   });
 
   const backOffset = w * h;
-  pushFaceTriangles(indices, grid, { offset: 0, flip: false });
-  pushFaceTriangles(indices, grid, { offset: backOffset, flip: true });
-  const edgeStartIndex = indices.length;
-  pushSideEdges(indices, grid, backOffset);
+  pushCulledSilhouetteTriangles(indices, grid, { offset: 0, flip: false });
+  const frontIndexCount = indices.length;
+  pushCulledSilhouetteTriangles(indices, grid, {
+    offset: backOffset,
+    flip: true
+  });
 
   return {
     positions: new Float32Array(mesh.positions),
     normals: computeVertexNormals(mesh.positions, indices),
     uvs: new Float32Array(mesh.uvs),
     indices: new Uint16Array(indices),
-    edgeStartIndex
+    frontIndexCount
   };
 }
 
@@ -249,7 +283,6 @@ export function getProgramLocations(gl, prog) {
     uTexA: gl.getUniformLocation(prog, 'uTexA'),
     uTexB: gl.getUniformLocation(prog, 'uTexB'),
     uBlend: gl.getUniformLocation(prog, 'uBlend'),
-    uIsEdge: gl.getUniformLocation(prog, 'uIsEdge'),
     uLightPreset: gl.getUniformLocation(prog, 'uLightPreset'),
     uQuality: gl.getUniformLocation(prog, 'uQuality'),
     uTime: gl.getUniformLocation(prog, 'uTime')
@@ -276,11 +309,11 @@ function updateMotionState(st, props) {
   st.time += 0.016 * pace;
   if (spinMode === '360') {
     st.yaw += 0.011 * pace;
-    st.pitch = 0.09 + Math.sin(st.time * 0.7) * 0.06;
+    st.pitch = 0.07 + Math.sin(st.time * 0.7) * 0.05;
     return;
   }
-  st.yaw = Math.sin(st.time * 0.65) * 1.48;
-  st.pitch = 0.08 + Math.cos(st.time * 0.5) * 0.07;
+  st.yaw = Math.sin(st.time * 0.65) * 1.46;
+  st.pitch = 0.06 + Math.cos(st.time * 0.5) * 0.06;
 }
 
 function selectBlendTextures(textures, yaw) {
@@ -332,13 +365,21 @@ function applyFrameTextures(gl, locs, texCtx) {
 
 export function drawSculptedFrame(ctx) {
   const { gl, canvas, prog, locs, buffers, textures, st, props } = ctx;
+  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+    return;
+  }
   const profile = QUALITY_PROFILES[props.quality] || QUALITY_PROFILES.standard;
   const { cw, ch } = syncCanvasSize(canvas, profile.maxDpr);
   updateMotionState(st, props);
+  // Subtle organic levitation (floating motion in open space)
+  const floatY = Math.sin(st.time * 1.15) * 0.032;
+
   gl.viewport(0, 0, cw, ch);
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.useProgram(prog);
 
   const proj = mat4Perspective({
@@ -347,7 +388,7 @@ export function drawSculptedFrame(ctx) {
     near: NEAR_CLIP,
     far: FAR_CLIP
   });
-  const { mv, normMat } = buildModelView(st.yaw, st.pitch, props.zoom);
+  const { mv, normMat } = buildModelView(st.yaw, st.pitch, props.zoom, floatY);
   gl.uniformMatrix4fv(locs.uMvp, false, mat4Multiply(proj, mv));
   gl.uniformMatrix3fv(locs.uNormMat, false, normMat);
   gl.uniform1f(locs.uLightPreset, Number(props.lightPreset || 0));
@@ -356,15 +397,12 @@ export function drawSculptedFrame(ctx) {
   applyFrameTextures(gl, locs, { textures, yaw: st.yaw });
   bindMeshAttributes(gl, locs, buffers);
 
-  gl.uniform1f(locs.uIsEdge, 0.0);
-  gl.drawElements(gl.TRIANGLES, ctx.edgeStart, gl.UNSIGNED_SHORT, 0);
-  gl.uniform1f(locs.uIsEdge, 1.0);
-  gl.drawElements(
-    gl.TRIANGLES,
-    ctx.totalIndices - ctx.edgeStart,
-    gl.UNSIGNED_SHORT,
-    ctx.edgeStart * 2
-  );
+  gl.enable(gl.CULL_FACE);
+  gl.cullFace(gl.FRONT);
+  gl.drawElements(gl.TRIANGLES, ctx.totalIndices, gl.UNSIGNED_SHORT, 0);
+  gl.cullFace(gl.BACK);
+  gl.drawElements(gl.TRIANGLES, ctx.totalIndices, gl.UNSIGNED_SHORT, 0);
+  gl.disable(gl.CULL_FACE);
 }
 
 export function cleanupWebGLResources(ctx) {

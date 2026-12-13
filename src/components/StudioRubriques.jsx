@@ -1,3 +1,4 @@
+import { isolateProductDataUrl } from '../utils/productMatting.js';
 import { QUALITY_PROFILES } from '../utils/webgl3dShaders.js';
 
 const CHIP_CLS = [
@@ -63,9 +64,20 @@ function readFileAsDataUrl(file, onDone) {
   }
   const reader = new FileReader();
   reader.onload = () => {
-    if (typeof reader.result === 'string') {
-      onDone(reader.result);
+    if (typeof reader.result !== 'string') {
+      return;
     }
+    const rawUrl = reader.result;
+    const img = new Image();
+    img.onload = () => {
+      try {
+        onDone(isolateProductDataUrl(img, 1024));
+      } catch {
+        onDone(rawUrl);
+      }
+    };
+    img.onerror = () => onDone(rawUrl);
+    img.src = rawUrl;
   };
   reader.readAsDataURL(file);
 }

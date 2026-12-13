@@ -5,7 +5,8 @@ import {
   computeDepthMap,
   createMeshBuffers,
   drawSculptedFrame,
-  getProgramLocations
+  getProgramLocations,
+  prepareIsolatedFrames
 } from '../utils/webgl3dEngine.js';
 import {
   QUALITY_PROFILES,
@@ -14,38 +15,30 @@ import {
   uploadTexture
 } from '../utils/webgl3dShaders.js';
 
+// Scène 100 % ouverte, sans bordure ni cadre rectangulaire autour du produit flottant
 const STAGE_CLS = [
-  'relative w-full rounded-2xl bg-gradient-to-b',
-  'border border-[#4E4634]/15 overflow-hidden',
+  'relative w-full overflow-visible',
   'cursor-grab active:cursor-grabbing select-none'
 ].join(' ');
-const STAGE_BG_BY_LIGHT = [
-  'from-[#EAE2D2]/85 via-[#F4EFE4] to-[#E5DBCA]/90',
-  'from-[#F2E5CF]/90 via-[#FAF3E4] to-[#E7D4B5]/90',
-  'from-[#23201B] via-[#2C2822] to-[#191612]'
+
+const AURA_STYLES = [
+  'radial-gradient(circle at 50% 48%, rgba(250, 247, 240, 0.72) 0%, rgba(244, 239, 228, 0) 68%)',
+  'radial-gradient(circle at 50% 48%, rgba(242, 224, 188, 0.55) 0%, rgba(244, 239, 228, 0) 68%)',
+  'radial-gradient(circle at 50% 48%, rgba(44, 40, 34, 0.42) 0%, rgba(28, 25, 20, 0) 66%)'
 ];
-const HUD_CLS = [
-  'pointer-events-none absolute top-2.5 left-3 flex items-center gap-1.5',
-  'px-2.5 py-1 rounded-full bg-[#FAF7F0]/80 backdrop-blur-sm',
-  'border border-[#4E4634]/15 text-[10px] font-medium text-[#1C1914]'
-].join(' ');
-const QUALITY_BADGE_CLS = [
-  'pointer-events-none absolute top-2.5 right-3 px-2.5 py-1 rounded-full',
-  'text-[9.5px] font-bold uppercase tracking-[0.14em] backdrop-blur-sm'
-].join(' ');
-const HINT_CLS = [
-  'pointer-events-none absolute bottom-2.5 right-3 max-w-[calc(100%-1.5rem)] truncate',
-  'text-[9.5px] uppercase tracking-[0.14em] text-[#665E4E] bg-[#FAF7F0]/80',
-  'backdrop-blur-sm px-2.5 py-0.5 rounded-full border border-[#4E4634]/15'
-].join(' ');
+
 const SHADOW_CLS = [
-  'pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2',
-  'w-44 sm:w-56 h-7 rounded-full blur-md'
+  'pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2',
+  'w-40 sm:w-52 h-5 rounded-full blur-lg transition-opacity duration-300'
 ].join(' ');
-const FALLBACK_CLS = [
-  'w-full rounded-2xl bg-[#EAE2D2] flex items-center',
-  'justify-center overflow-hidden'
+
+const CAPTION_BAR_CLS = [
+  'flex flex-wrap items-center justify-between gap-2 pt-1.5 px-1',
+  'text-[10px] tracking-[0.14em] uppercase text-[#665E4E]'
 ].join(' ');
+
+const FALLBACK_CLS =
+  'w-full flex items-center justify-center overflow-visible bg-transparent';
 
 function resolveImageSources(image, angles3D) {
   if (Array.isArray(angles3D) && angles3D.length >= 2) {
@@ -55,7 +48,7 @@ function resolveImageSources(image, angles3D) {
 }
 
 function initWebGLContext(canvas) {
-  const opts = { antialias: true, alpha: true };
+  const opts = { antialias: true, alpha: true, premultipliedAlpha: false };
   const gl =
     canvas.getContext('webgl', opts) ||
     canvas.getContext('experimental-webgl', opts);
@@ -116,14 +109,20 @@ function startWebGLLoop(setup) {
 
 function buildUploadedScene(gl, imgs, opts) {
   const profile = QUALITY_PROFILES[opts.quality] || QUALITY_PROFILES.standard;
-  const depth = computeDepthMap(imgs[0], profile);
+  const isolatedFrames = prepareIsolatedFrames(
+    imgs,
+    profile,
+    opts.autoCutout !== false
+  );
+  const depth = computeDepthMap(isolatedFrames[0], profile);
   const solid = buildSculptedSolid(depth, opts.relief, profile);
   const buffers = createMeshBuffers(gl, solid);
-  const textures = imgs.map((im) => uploadTexture(gl, im, profile.maxTexSize));
+  const textures = isolatedFrames.map((frame) =>
+    uploadTexture(gl, frame, profile.maxTexSize)
+  );
   return {
     buffers,
     textures,
-    edgeStart: solid.edgeStartIndex,
     totalIndices: solid.indices.length
   };
 }
@@ -169,7 +168,7 @@ function useWebGLViewer(opts) {
   const canvasRef = useRef(null);
   const stateRef = useRef({
     yaw: 0,
-    pitch: 0.08,
+    pitch: 0.06,
     velX: 0,
     dragging: false,
     lastX: 0,
@@ -200,30 +199,9 @@ function useWebGLViewer(opts) {
       setAngleDeg,
       setWebglError
     });
-  }, [opts.sourcesKey, opts.relief, opts.quality]);
+  }, [opts.sourcesKey, opts.relief, opts.quality, opts.autoCutout]);
 
   return { canvasRef, stateRef, angleDeg, webglError };
-}
-
-function ViewerOverlayHud({ sourceCount, spinMode, angleDeg, quality }) {
-  const isHd = quality === 'hd';
-  const modeTxt =
-    sourceCount >= 2 ? `3D ${sourceCount} angles` : `3D ${spinMode}°`;
-  const badgeCls = isHd
-    ? 'bg-[#1C1914]/85 text-[#FAF7F0] border border-[#D4AF37]/40'
-    : 'bg-[#FAF7F0]/80 text-[#665E4E] border border-[#4E4634]/15';
-  return (
-    <>
-      <div className={HUD_CLS}>
-        <span>{modeTxt}</span>
-        <span className="text-[#665E4E] font-mono">{angleDeg}°</span>
-      </div>
-      <span className={`${QUALITY_BADGE_CLS} ${badgeCls}`}>
-        {isHd ? 'HD Atelier' : 'Standard'}
-      </span>
-      <span className={HINT_CLS}>Glissez pour tourner à 360°</span>
-    </>
-  );
 }
 
 export function Real3DViewer({
@@ -231,12 +209,14 @@ export function Real3DViewer({
   angles3D = [],
   spinMode = '360',
   autoRotate = true,
-  zoom = 1.04,
+  zoom = 1.06,
   relief = 1.1,
   quality = 'standard',
   lightPreset = 0,
   speed = 1,
-  heightClass = 'h-[300px] min-[390px]:h-[340px] sm:h-[410px] lg:h-[460px] 2xl:h-[520px]'
+  autoCutout = true,
+  showCaption = true,
+  heightClass = 'h-[310px] min-[390px]:h-[350px] sm:h-[420px] lg:h-[470px] 2xl:h-[520px]'
 }) {
   const sources = resolveImageSources(image, angles3D);
   const viewer = useWebGLViewer({
@@ -248,44 +228,55 @@ export function Real3DViewer({
     relief,
     quality,
     lightPreset,
-    speed
+    speed,
+    autoCutout
   });
   const handlers = usePointerOrbit(viewer.stateRef);
-  const bgCls = STAGE_BG_BY_LIGHT[lightPreset] || STAGE_BG_BY_LIGHT[0];
+  const auraBg = AURA_STYLES[lightPreset] || AURA_STYLES[0];
+  const modeTxt =
+    sources.length >= 2
+      ? `${sources.length} vues 360°`
+      : `Flottaison ${spinMode}°`;
 
   if (viewer.webglError) {
     return (
       <div className={`${FALLBACK_CLS} ${heightClass}`}>
         <img
           src={image}
-          alt="Aperçu produit"
-          className="w-full h-full object-contain"
+          alt="Aperçu produit sans cadre"
+          className="w-full h-full object-contain drop-shadow-xl"
         />
       </div>
     );
   }
   return (
-    <div
-      data-no-swipe="true"
-      onPointerDown={handlers.onPointerDown}
-      onPointerMove={handlers.onPointerMove}
-      onPointerUp={handlers.onPointerUp}
-      onPointerCancel={handlers.onPointerUp}
-      style={{ touchAction: 'none' }}
-      className={`${STAGE_CLS} ${bgCls} ${heightClass}`}
-    >
+    <div className="w-full">
       <div
-        className={SHADOW_CLS}
-        style={{ background: 'rgba(28, 25, 20, 0.18)' }}
-        aria-hidden="true"
-      />
-      <canvas ref={viewer.canvasRef} className="w-full h-full block" />
-      <ViewerOverlayHud
-        sourceCount={sources.length}
-        spinMode={spinMode}
-        angleDeg={viewer.angleDeg}
-        quality={quality}
-      />
+        data-no-swipe="true"
+        onPointerDown={handlers.onPointerDown}
+        onPointerMove={handlers.onPointerMove}
+        onPointerUp={handlers.onPointerUp}
+        onPointerCancel={handlers.onPointerUp}
+        style={{ touchAction: 'none', background: auraBg }}
+        className={`${STAGE_CLS} ${heightClass}`}
+      >
+        <div
+          className={SHADOW_CLS}
+          style={{ background: 'rgba(28, 25, 20, 0.16)' }}
+          aria-hidden="true"
+        />
+        <canvas ref={viewer.canvasRef} className="w-full h-full block" />
+      </div>
+      {showCaption && (
+        <div className={CAPTION_BAR_CLS}>
+          <span>
+            {modeTxt} · <strong className="font-mono">{viewer.angleDeg}°</strong>
+          </span>
+          <span>
+            {quality === 'hd' ? 'HD Atelier sans cadre' : 'Vue libre sans bordure'} · Glissez à 360°
+          </span>
+        </div>
+      )}
     </div>
   );
 }

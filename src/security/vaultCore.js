@@ -46,6 +46,31 @@ export function sanitizeText(value, maxLen = 90) {
     .slice(0, maxLen);
 }
 
+const OFF_BRAND_PATTERNS = [
+  /https?:\/\//i,
+  /\bwww\./i,
+  /\b(arnaque|nul|horrible|déçu|decu|moche|pourri|faux|merde|idiot|stupide|scam|fake|spam|casino|crypto)\b/i,
+  /(.)\1{5,}/
+];
+
+export function isEditorialAlignedNote(text, minLen = 8) {
+  const clean = String(text || '').trim();
+  if (clean.length < minLen) {
+    return {
+      ok: false,
+      reason: 'Veuillez partager une appréciation complète (8 caractères minimum).'
+    };
+  }
+  if (OFF_BRAND_PATTERNS.some((re) => re.test(clean))) {
+    return {
+      ok: false,
+      reason:
+        'Le Livre de Signatures accueille uniquement les appréciations authentiques et bienveillantes dédiées aux pièces et au Studio 3D de la Maison.'
+    };
+  }
+  return { ok: true, reason: '' };
+}
+
 export function sanitizePrice(value) {
   const num = Number(value);
   if (!Number.isFinite(num) || num < 0) {
