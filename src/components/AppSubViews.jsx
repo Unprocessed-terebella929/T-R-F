@@ -70,6 +70,7 @@ function ActiveView(props) {
       <SignaturesView
         signatures={signatures}
         onAddSignature={props.onAddSignature}
+        onVoteSignature={props.onVoteSignature}
       />
     );
   }
@@ -85,39 +86,19 @@ function ActiveView(props) {
   );
 }
 
-function SiteFooter({ onNavigate }) {
+function SiteFooter() {
   return (
     <footer className={FOOTER_CLS}>
       <div className={FOOTER_ROW_CLS}>
-        <span>© 2026 Ta référence.com — {BRAND_SLOGAN} · Kinshasa, RDC</span>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          {FOOTER_MAISONS.map((m) => (
-            <a
-              key={m.id}
-              href={`/maison/${m.id}`}
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate('boutique', m.id);
-              }}
-              className="hover:text-[#1C1914] transition-colors py-1"
-            >
-              {m.label}
-            </a>
-          ))}
-          <a
-            href="/sitemap.xml"
-            className="hover:text-[#1C1914] transition-colors py-1"
-          >
-            Plan du site
-          </a>
-          <a
-            href={COCKPIT_URL}
-            target="_blank" rel="nofollow noopener noreferrer"
-            className="hover:text-[#1C1914] transition-colors py-1"
-          >
-            Gestion ↗
-          </a>
-        </div>
+        <span>© 2026 Ta référence.com · Kinshasa</span>
+        <a
+          href={COCKPIT_URL}
+          target="_blank"
+          rel="nofollow noopener noreferrer"
+          className="hover:text-[#1C1914] transition-colors py-1"
+        >
+          Gestion ↗
+        </a>
       </div>
     </footer>
   );
@@ -184,6 +165,7 @@ function AppMainContent({ nav, store, studioItem, onSelectItem, actions }) {
           onOpenStudio={actions.onOpenStudio}
           onSelectItem={onSelectItem}
           onAddSignature={store.addSignature}
+          onVoteSignature={store.voteSignature}
         />
       </div>
     </main>

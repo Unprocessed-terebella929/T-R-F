@@ -6,9 +6,9 @@ export const MAX_INITIAL_PHOTOS = 60;
 
 export const NAV_TABS = [
   { id: 'boutique', label: 'Boutique' },
-  { id: 'studio', label: 'Studio' },
+  { id: 'studio', label: 'Studio 3D' },
   { id: 'suivi', label: 'Suivi' },
-  { id: 'signatures', label: 'Signatures' }
+  { id: 'signatures', label: 'Votes' }
 ];
 
 export const MAISONS = [

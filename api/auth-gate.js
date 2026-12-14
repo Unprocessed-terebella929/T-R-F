@@ -119,7 +119,17 @@ async function verifySubscriberAccess(submitted, ip, rateState, secret, res) {
     }
     attemptMap.delete(ip);
     res.setHeader('Set-Cookie', createSignedCookie(found.tier, secret));
-    return res.status(200).json({ ok: true, role: found.tier });
+    const voterId = crypto
+      .createHash('sha256')
+      .update(`voter:${found.id || found.keyHash}`)
+      .digest('hex')
+      .slice(0, 16);
+    return res.status(200).json({
+      ok: true,
+      role: found.tier,
+      subscriber: found.subscriber || 'Abonné',
+      voterId
+    });
   } catch {
     recordFailure(ip, rateState);
     return res
@@ -161,7 +171,9 @@ export default async function handler(req, res) {
     return res.status(200).json({
       ok: true,
       role: 'pdg_founder',
-      founder: true
+      founder: true,
+      subscriber: 'Direction Générale',
+      voterId: 'pdg_founder'
     });
   }
   return verifySubscriberAccess(submitted, ip, rateState, secret, res);

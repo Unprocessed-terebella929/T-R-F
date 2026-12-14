@@ -125,17 +125,29 @@ function sanitizeClientOrder(item) {
     return null;
   }
   const rawTotal = Number(item.totalUsd ?? item.amount) || 0;
+  const safeItems = Array.isArray(item.items)
+    ? item.items.slice(0, 30).map((it) => ({
+        id: cleanStr(it?.id, 64),
+        title: cleanStr(it?.title, 80),
+        price: Math.max(0, Math.min(Number(it?.price) || 0, 100000)),
+        supplier: cleanStr(it?.supplier, 64)
+      }))
+    : [];
+  const paymentId = cleanStr(item.paymentId || item.depositId, 80);
   return {
     id: cleanStr(item.id, 64) || `CMD-${Date.now()}`,
     customer: cleanStr(item.customer, 80),
     phone: cleanStr(item.phone, 24),
     operator: cleanStr(item.operator || item.paymentMethod, 40),
+    paymentMethod: cleanStr(item.paymentMethod || item.operator, 40),
     totalUsd: Math.max(0, Math.min(rawTotal, 100000)),
     amount: Math.max(0, Math.min(rawTotal, 100000)),
     currency: item.currency === 'CDF' ? 'CDF' : 'USD',
-    status: cleanStr(item.status, 32) || 'en_attente',
-    paymentId: cleanStr(item.paymentId || item.depositId, 80),
+    confirmed: Boolean(item.confirmed || paymentId),
+    status: cleanStr(item.status, 32) || (paymentId ? 'confirme' : 'a_confirmer'),
+    paymentId,
     itemsSummary: cleanStr(item.itemsSummary, MAX_MESSAGE_FIELD),
+    items: safeItems,
     date: cleanStr(item.date, 16) || new Date().toISOString().split('T')[0],
     step: Math.min(4, Math.max(1, Number(item.step) || 1)),
     createdAt: cleanStr(item.createdAt, 32) || new Date().toISOString()
@@ -156,19 +168,42 @@ function sanitizeClientSignature(item) {
   const ink = /^#[0-9a-fA-F]{3,8}$/.test(rawInk) ? rawInk : '#1C1914';
   const stars = Math.min(5, Math.max(4, Number(item.stars) || 5));
 
+  const voters = Array.isArray(item.voters)
+    ? item.voters.map((v) => cleanStr(v, 32)).filter(Boolean).slice(0, 200)
+    : [];
+  const votes = Math.max(1, voters.length || Number(item.votes) || 1);
+
   return {
     id:
       cleanStr(item.id, 64) ||
       `SIG-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
-    author: cleanStr(item.author || item.name, 64) || 'Visiteur',
+    author: cleanStr(item.author || item.name, 64) || 'Abonné',
     city: cleanStr(item.city, 48) || 'Kinshasa',
     note: text,
     message: text,
-    aspect: cleanStr(item.aspect, 48) || 'Sélection Maison',
+    aspect: cleanStr(item.aspect, 48) || 'Proposition',
+    votes,
+    voters,
+    decision: cleanStr(item.decision, 24) || 'ouvert',
     stars,
     ink,
     date,
     createdAt: iso
+  };
+}
+
+function sanitizePresenceLog(item) {
+  if (!item || typeof item !== 'object') {
+    return null;
+  }
+  const kind = item.kind === 'sortie' ? 'sortie' : 'entree';
+  return {
+    id: `LOG-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+    kind,
+    actor: cleanStr(item.actor, 64) || 'Visiteur vitrine',
+    sessionTag: cleanStr(item.sessionTag, 24),
+    path: cleanStr(item.path, 48) || '/',
+    createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19)
   };
 }
 
@@ -178,6 +213,7 @@ function mergeClientEvent(current, event) {
     orders: [],
     signatures: [],
     movements: [],
+    accessLogs: [],
     snapshots: [],
     sealed: false
   };
@@ -200,6 +236,35 @@ function mergeClientEvent(current, event) {
     return {
       ...base,
       signatures: [safeSig, ...existing].slice(0, 150)
+    };
+  }
+  if (event.type === 'vote') {
+    const pid = cleanStr(event.item?.proposalId, 64);
+    const voterId = cleanStr(event.item?.voterId, 32);
+    if (!pid || !voterId) {
+      return base;
+    }
+    return {
+      ...base,
+      signatures: (base.signatures || []).map((s) => {
+        if (s.id !== pid) return s;
+        const prev = Array.isArray(s.voters) ? s.voters : [];
+        if (prev.includes(voterId)) return s;
+        const nextVoters = [...prev, voterId];
+        return {
+          ...s,
+          voters: nextVoters,
+          votes: Math.max((Number(s.votes) || 1) + 1, nextVoters.length)
+        };
+      })
+    };
+  }
+  if (event.type === 'presence') {
+    const log = sanitizePresenceLog(event.item);
+    if (!log) return base;
+    return {
+      ...base,
+      accessLogs: [log, ...(base.accessLogs || [])].slice(0, 200)
     };
   }
   return base;

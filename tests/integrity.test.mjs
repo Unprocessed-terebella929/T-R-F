@@ -11,33 +11,41 @@ import {
 import sitemapHandler from '../api/sitemap.js';
 import { buildSculptedSolid } from '../src/utils/webgl3dEngine.js';
 import { QUALITY_PROFILES } from '../src/utils/webgl3dShaders.js';
-import {
-  SHOWROOM_CAPSULE_PIECES,
-  resolveShowroomCollection
-} from '../src/data/showroomCapsule.js';
+import { resolveShowroomCollection } from '../src/data/showroomCapsule.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
-test('Three.js 3D Showroom Capsule assets, hanging variants, and Vercel routes are intact', () => {
-  assert.equal(SHOWROOM_CAPSULE_PIECES.length, 4);
-  for (const asset of [
-    'showroom/piece-01-black.webp',
-    'showroom/piece-01-ecru.webp',
-    'showroom/piece-02-hoodie-ecru.webp',
-    'showroom/piece-03-tee-lavender.webp',
-    'showroom/piece-04-tee-charcoal.webp'
-  ]) {
-    const full = path.join(ROOT, 'public', asset);
-    assert.ok(fs.existsSync(full), `Missing showroom cutout public/${asset}`);
-    assert.ok(fs.statSync(full).size > 15000, `Showroom cutout ${asset} looks empty`);
-  }
+test('Zero fake pre-loaded products when catalog is empty while 3D Showroom adapts real items', () => {
+  assert.deepEqual(
+    resolveShowroomCollection([]),
+    [],
+    'Empty catalog must render zero fake products'
+  );
+  assert.equal(
+    fs.existsSync(path.join(ROOT, 'public', 'showroom')),
+    false,
+    'No pre-installed demo garment images must remain'
+  );
 
   const customList = resolveShowroomCollection([], 'data:image/webp;base64,UklGR');
-  assert.equal(customList.length, 5);
+  assert.equal(customList.length, 1);
   assert.equal(customList[0].id, 'CUSTOM-IMPORTED-3D');
 
-  const vercelCfg = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8');
-  assert.ok(vercelCfg.includes('showroom/'), 'vercel.json must exempt /showroom/ static cutouts');
+  const boutiqueSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'components', 'BoutiqueView.jsx'),
+    'utf8'
+  );
+  assert.ok(!boutiqueSrc.includes('ARCHIVE'), 'Obsolete Archive slots must be removed');
+  assert.ok(!boutiqueSrc.includes('displayMode'), 'No split Showroom/Grid toggle in Boutique');
+
+  const votesSrc = fs.readFileSync(
+    path.join(ROOT, 'src', 'components', 'SignaturesView.jsx'),
+    'utf8'
+  );
+  assert.ok(
+    votesSrc.includes('Votes &amp; propositions réservés aux abonnés'),
+    'Votes must be restricted to paid subscribers'
+  );
 });
 
 test('Keyboard live input preserves spaces and multiline paragraphs while blocking XSS', () => {

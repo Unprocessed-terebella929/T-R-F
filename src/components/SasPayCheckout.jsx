@@ -7,24 +7,10 @@ import {
 } from '../security/saspayClient.js';
 
 const BUYER_PROFILE_KEY = 'trf_buyer_profile_v1';
-const USSD_WAIT_MSG = [
-  'En attente sur votre téléphone : l’invite USSD peut indiquer le',
-  'partenaire agréé RDC (Kerry Payments / SasPay) qui achemine le',
-  'paiement vers Ta référence. Saisissez votre code PIN.'
-].join(' ');
-const USSD_SENT_MSG = [
-  'Demande envoyée sur votre téléphone. L’invite Mobile Money peut',
-  'afficher le partenaire agréé RDC (Kerry Payments / SasPay) pour',
-  'Ta référence. Saisissez votre code PIN.'
-].join(' ');
-const CHECKOUT_OPEN_MSG = [
-  'Cliquez sur « Ouvrir la page de paiement SasPay » ci-dessous pour',
-  'finaliser le règlement sécurisé. Validation automatique dès paiement.'
-].join(' ');
-const TIMEOUT_MSG = [
-  'Délai d’attente écoulé sans confirmation. Si vous venez de',
-  'valider votre PIN, cliquez sur « Vérifier ».'
-].join(' ');
+const USSD_WAIT_MSG = 'Confirmez par code PIN sur votre téléphone.';
+const USSD_SENT_MSG = 'Invite envoyée sur votre téléphone. Saisissez votre PIN.';
+const CHECKOUT_OPEN_MSG = 'Finalisez le règlement sur la page SasPay ci-dessous.';
+const TIMEOUT_MSG = 'Délai dépassé. Cliquez sur « Vérifier » après validation PIN.';
 
 const INPUT_CLS =
   'w-full min-w-0 px-3 py-2.5 min-h-[40px] rounded-xl border border-[#4E4634]/20 text-xs bg-white';
