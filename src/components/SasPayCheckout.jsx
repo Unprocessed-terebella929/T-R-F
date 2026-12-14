@@ -406,7 +406,12 @@ async function submitSasPayRequest({ fields, total, items, status, polling }) {
   polling.startPoll(res.paymentId, res.operatorLabel || fields.operator.toUpperCase());
 }
 
-export function SasPayCheckout({ total, items = [], onSuccessOrder }) {
+export function SasPayCheckout({
+  total,
+  items = [],
+  onSuccessOrder,
+  onPaymentIncident
+}) {
   const fields = useCheckoutFields();
   const status = useCheckoutStatus();
   const polling = usePollingController(status, onSuccessOrder);
@@ -422,6 +427,15 @@ export function SasPayCheckout({ total, items = [], onSuccessOrder }) {
       await submitSasPayRequest({ fields, total, items, status, polling });
     } catch (err) {
       status.finishError(err.message);
+      onPaymentIncident?.({
+        actorType: 'acheteur',
+        actor: fields.buyerName.trim() || 'Acheteur',
+        phone: fields.phone.trim(),
+        amount: total,
+        currency: fields.currency,
+        operator: fields.operator.toUpperCase(),
+        reason: err?.message || 'Échec lors du paiement SasPay'
+      });
     }
   };
 

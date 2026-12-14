@@ -9,12 +9,13 @@ import {
   pushClientEvent
 } from '../security/bridgeClient.js';
 
-const BRIDGE_SYNC_INTERVAL_MS = 30000;
-const BRIDGE_JITTER_MS = 5000;
+const BRIDGE_SYNC_INTERVAL_MS = 2500;
+const BRIDGE_JITTER_MS = 450;
 const ORDER_CODE_MIN = 1000;
 const ORDER_CODE_SPAN = 9000;
-const MAX_SIGNATURES = 80;
+const MAX_SIGNATURES = 100;
 const PRESENCE_TAG_KEY = 'trf_session_tag_v1';
+const LIVE_CHANNEL_NAME = 'trf_live_sync_v1';
 
 function randomOrderCode() {
   const arr = new Uint32Array(1);
@@ -28,7 +29,7 @@ function getSessionTag() {
     if (!tag) {
       const arr = new Uint32Array(1);
       globalThis.crypto.getRandomValues(arr);
-      tag = `S-${(arr[0] % 900000 + 100000).toString(36).toUpperCase()}`;
+      tag = `S-${((arr[0] % 900000) + 100000).toString(36).toUpperCase()}`;
       window.sessionStorage.setItem(PRESENCE_TAG_KEY, tag);
     }
     return tag;
@@ -51,6 +52,25 @@ function readBuyerSnapshot() {
   }
 }
 
+function normalizeSystemHalt(halt) {
+  if (!halt || !halt.active) {
+    return null;
+  }
+  const until = Number(halt.until || 0);
+  if (until > 0 && Date.now() >= until) {
+    return null;
+  }
+  return {
+    active: true,
+    until,
+    startedAt: halt.startedAt || null,
+    durationMinutes: Number(halt.durationMinutes || 0),
+    reason: String(
+      halt.reason || 'Interruption temporaire décidée par la Direction.'
+    )
+  };
+}
+
 function buildOrder(cart, paymentInfo) {
   const total = cart.reduce((sum, item) => sum + Number(item.price || 0), 0);
   const code = randomOrderCode();
@@ -62,7 +82,9 @@ function buildOrder(cart, paymentInfo) {
     id: c.id || '',
     title: c.title || '',
     price: Number(c.price || 0),
-    supplier: c.supplier || ''
+    supplier: c.supplier || '',
+    ownerKeyId: c.ownerKeyId || c.markedBy || '',
+    tracerId: c.tracerId || ''
   }));
   const itemsSummary = items
     .map((it) => it.title)
@@ -86,6 +108,8 @@ function buildOrder(cart, paymentInfo) {
     status: depositId ? 'confirme' : 'a_confirmer',
     items,
     itemsSummary,
+    departed: false,
+    arrived: false,
     step: 1
   };
 }
@@ -102,6 +126,11 @@ function applyBridgePayload(payload, setters) {
   if (Array.isArray(payload.signatures)) {
     setters.setSignatures(payload.signatures);
     writeStorage(STORAGE_KEYS.SIGNATURES, payload.signatures);
+  }
+  if ('systemHalt' in payload) {
+    const activeHalt = normalizeSystemHalt(payload.systemHalt);
+    setters.setSystemHalt(activeHalt);
+    writeStorage(STORAGE_KEYS.SYSTEM_HALT, activeHalt);
   }
   if (typeof payload.sealed === 'boolean') {
     writeStorage(STORAGE_KEYS.SEALED, payload.sealed);
@@ -139,9 +168,11 @@ function usePresenceTrace() {
   }, []);
 }
 
-function useBridgeSync(setProducts, setOrders, setSignatures) {
+function useBridgeSync(setProducts, setOrders, setSignatures, setSystemHalt) {
   useEffect(() => {
     let active = true;
+    const setters = { setProducts, setOrders, setSignatures, setSystemHalt };
+
     const syncNow = async () => {
       if (
         typeof document !== 'undefined' &&
@@ -152,19 +183,38 @@ function useBridgeSync(setProducts, setOrders, setSignatures) {
       try {
         const payload = await pullPublishedState();
         if (active && payload && !payload.unchanged) {
-          applyBridgePayload(payload, { setProducts, setOrders, setSignatures });
+          applyBridgePayload(payload, setters);
         }
       } catch {
         return null;
       }
       return null;
     };
+
     syncNow();
     const onFocus = () => {
       if (document.visibilityState === 'visible') {
         syncNow();
       }
     };
+
+    let bc = null;
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        bc = new BroadcastChannel(LIVE_CHANNEL_NAME);
+        bc.onmessage = (ev) => {
+          if (!active) return;
+          if (ev.data?.payload) {
+            applyBridgePayload(ev.data.payload, setters);
+          } else {
+            syncNow();
+          }
+        };
+      } catch {
+        bc = null;
+      }
+    }
+
     const interval =
       BRIDGE_SYNC_INTERVAL_MS + Math.floor(Math.random() * BRIDGE_JITTER_MS);
     window.addEventListener('focus', syncNow);
@@ -175,14 +225,16 @@ function useBridgeSync(setProducts, setOrders, setSignatures) {
       window.removeEventListener('focus', syncNow);
       document.removeEventListener('visibilitychange', onFocus);
       window.clearInterval(timer);
+      bc?.close();
     };
-  }, [setProducts, setOrders, setSignatures]);
+  }, [setProducts, setOrders, setSignatures, setSystemHalt]);
 }
 
-function useCartAndOrders(orders, setOrders) {
+function useCartAndOrders(orders, setOrders, isHalted) {
   const [cart, setCart] = useState(() => readStorage(STORAGE_KEYS.CART, []));
 
   const addToCart = (item) => {
+    if (isHalted) return;
     const next = [...cart, item];
     setCart(next);
     writeStorage(STORAGE_KEYS.CART, next);
@@ -193,6 +245,7 @@ function useCartAndOrders(orders, setOrders) {
     writeStorage(STORAGE_KEYS.CART, next);
   };
   const completeOrder = (paymentInfo) => {
+    if (isHalted) return;
     const order = buildOrder(cart, paymentInfo);
     const next = [order, ...orders];
     setOrders(next);
@@ -214,23 +267,45 @@ export function useStoreState() {
   const [signatures, setSignatures] = useState(() =>
     readStorage(STORAGE_KEYS.SIGNATURES, [])
   );
+  const [systemHalt, setSystemHalt] = useState(() =>
+    normalizeSystemHalt(readStorage(STORAGE_KEYS.SYSTEM_HALT, null))
+  );
+
+  useEffect(() => {
+    if (!systemHalt?.until) return undefined;
+    const remaining = systemHalt.until - Date.now();
+    if (remaining <= 0) {
+      setSystemHalt(null);
+      writeStorage(STORAGE_KEYS.SYSTEM_HALT, null);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setSystemHalt(null);
+      writeStorage(STORAGE_KEYS.SYSTEM_HALT, null);
+    }, Math.min(remaining + 250, 2147483647));
+    return () => window.clearTimeout(timer);
+  }, [systemHalt?.until]);
+
+  const isHalted = Boolean(normalizeSystemHalt(systemHalt));
 
   usePresenceTrace();
-  useBridgeSync(setProducts, setOrders, setSignatures);
-  const cartApi = useCartAndOrders(orders, setOrders);
+  useBridgeSync(setProducts, setOrders, setSignatures, setSystemHalt);
+  const cartApi = useCartAndOrders(orders, setOrders, isHalted);
 
   const saveProducts = (next) => {
     setProducts(next);
     writeStorage(STORAGE_KEYS.PRODUCTS, next);
   };
   const addSignature = (entry) => {
+    if (isHalted) return false;
     const next = [entry, ...signatures].slice(0, MAX_SIGNATURES);
     setSignatures(next);
     writeStorage(STORAGE_KEYS.SIGNATURES, next);
     pushClientEvent('signature', entry);
+    return true;
   };
   const voteSignature = (proposalId, voterId) => {
-    if (!proposalId || !voterId) return;
+    if (isHalted || !proposalId || !voterId) return;
     const next = signatures.map((s) => {
       if (s.id !== proposalId) return s;
       const prev = Array.isArray(s.voters) ? s.voters : [];
@@ -247,13 +322,33 @@ export function useStoreState() {
     pushClientEvent('vote', { proposalId, voterId });
   };
 
+  const trackProductUse = (item, action = '3d_room') => {
+    if (!item?.id) return;
+    const sessionTag = getSessionTag();
+    pushClientEvent('product-use', {
+      productId: item.id,
+      productTitle: item.title || '',
+      tracerId: item.tracerId || '',
+      action,
+      actor: `Visiteur (${sessionTag})`
+    });
+  };
+
+  const reportPaymentIncident = (details) => {
+    pushClientEvent('payment-incident', details);
+  };
+
   return {
     products,
     orders,
     signatures,
+    systemHalt,
+    isHalted,
     saveProducts,
     addSignature,
     voteSignature,
+    trackProductUse,
+    reportPaymentIncident,
     ...cartApi
   };
 }

@@ -43,9 +43,9 @@ export default async function handler(_req, res) {
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   return res.status(200).json({
     ok: true,
-    site: 'Ta référence.com',
+    site: 'Ta référence',
     canonicalUrl: `${SITE_URL}/`,
-    locale: 'fr-CD',
+    locale: 'fr',
     region: 'Kinshasa, République Démocratique du Congo',
     platforms: [
       'Google Search & Discover',
@@ -65,7 +65,8 @@ export default async function handler(_req, res) {
       '/maison/textiles',
       '/studio',
       '/suivi',
-      '/signatures'
+      '/signatures',
+      '/confidentialite'
     ],
     catalog: stats,
     googleSearchConsole: {

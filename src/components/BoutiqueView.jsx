@@ -67,7 +67,7 @@ function ColorVariantDots({ variants, activeIdx, onSelect }) {
   );
 }
 
-function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
+function ProductTile({ item, index, isHalted, onOpenStudio, onAddToCart }) {
   const [colorIdx, setColorIdx] = useState(0);
   const variants = Array.isArray(item.variants) ? item.variants : [];
   const currentVariant = variants[colorIdx] || null;
@@ -76,7 +76,7 @@ function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
   const cartTitle = activeColor ? `${item.title} · ${activeColor}` : item.title;
   const priceLabel = item.price > 0 ? `${item.price} $` : '';
 
-  const isFloating3D = Boolean(item.studio3d?.enabled);
+  const isFloating3D = Boolean(item.studio3d?.enabled ?? true);
   const stageBgCls = isFloating3D ? 'bg-transparent p-3' : 'bg-[#EAE2D2]/65';
   const imgFitCls = isFloating3D
     ? 'object-contain drop-shadow-md'
@@ -100,12 +100,15 @@ function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
             decoding="async"
             className={`w-full h-full ${imgFitCls} transition-transform duration-500 group-hover:scale-105`}
           />
+          <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-[#FAF7F0]/90 border border-[#4E4634]/20 text-[9.5px] font-bold uppercase tracking-wider text-[#4E4634]">
+            3D Room
+          </span>
         </button>
         <div className="p-3 sm:p-3.5 flex-1 flex items-end justify-between gap-2">
           <div className="min-w-0 space-y-1">
-            <h3 className="font-display text-sm sm:text-base text-[#1C1914] leading-snug truncate">
+            <h2 className="font-display text-sm sm:text-base text-[#1C1914] leading-snug truncate">
               {item.title}
-            </h3>
+            </h2>
             {priceLabel && (
               <p className="text-xs font-bold text-[#4E4634]">{priceLabel}</p>
             )}
@@ -117,10 +120,11 @@ function ProductTile({ item, index, onOpenStudio, onAddToCart }) {
           </div>
           <button
             type="button"
+            disabled={isHalted}
             onClick={() =>
               onAddToCart({ ...item, image: activeImage, title: cartTitle })
             }
-            className={ADD_BTN_CLS}
+            className={`${ADD_BTN_CLS} disabled:opacity-45`}
             aria-label="Ajouter au panier"
           >
             <PlusIcon className="w-4 h-4" />
@@ -158,6 +162,7 @@ export function BoutiqueView(props) {
 
   return (
     <section className="space-y-5 animate-rise">
+      <h1 className="sr-only">Boutique Ta référence — Sélection et 3D Room</h1>
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <nav
           aria-label="Catégories"
@@ -224,6 +229,7 @@ export function BoutiqueView(props) {
               key={item.id}
               item={item}
               index={idx}
+              isHalted={props.isHalted}
               onOpenStudio={props.onOpenStudio}
               onAddToCart={props.onAddToCart}
             />

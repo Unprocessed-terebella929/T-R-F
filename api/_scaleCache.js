@@ -3,11 +3,29 @@ import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 
 const gzipAsync = promisify(zlib.gzip);
-const FRESH_TTL_MS = 4000;
-const STALE_MAX_MS = 60000;
-const BATCH_FLUSH_MS = 55;
+const FRESH_TTL_MS = 0;
+const STALE_MAX_MS = 0;
+const BATCH_FLUSH_MS = 0;
 const TIMEOUT_MS = 10000;
 const BUCKET_PATH = '/storage/v1/object/trf-state/main.json';
+
+export function getActiveSystemHalt(payload) {
+  const halt = payload?.systemHalt;
+  if (!halt || !halt.active) {
+    return null;
+  }
+  const until = Number(halt.until || 0);
+  if (until > 0 && Date.now() >= until) {
+    return null;
+  }
+  return {
+    active: true,
+    until,
+    startedAt: halt.startedAt || null,
+    durationMinutes: Number(halt.durationMinutes || 0),
+    reason: String(halt.reason || 'Arrêt temporaire programmé par la Direction.')
+  };
+}
 
 let cachedEntry = null;
 let inflightRead = null;

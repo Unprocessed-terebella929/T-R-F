@@ -6,9 +6,9 @@ export const MAX_INITIAL_PHOTOS = 60;
 
 export const NAV_TABS = [
   { id: 'boutique', label: 'Boutique' },
-  { id: 'studio', label: 'Studio 3D' },
+  { id: 'studio', label: '3D Room' },
   { id: 'suivi', label: 'Suivi' },
-  { id: 'signatures', label: 'Votes' }
+  { id: 'signatures', label: 'Signatures' }
 ];
 
 export const MAISONS = [
@@ -19,11 +19,27 @@ export const MAISONS = [
   { id: 'textiles', label: 'Textiles' }
 ];
 
-export const DELIVERY_SPHERES = [
-  { step: 1, title: 'Commande reçue' },
-  { step: 2, title: 'Préparation atelier' },
-  { step: 3, title: 'En acheminement' },
-  { step: 4, title: 'Livrée & signée' }
+export const TRACKING_LIGHTS = [
+  {
+    id: 'departed',
+    lightNumber: 1,
+    title: 'Colis parti de l’entrepôt',
+    detail: 'Le produit a quitté son emplacement d’origine.'
+  },
+  {
+    id: 'arrived',
+    lightNumber: 2,
+    title: 'Produit arrivé à destination',
+    detail: 'Le colis est arrivé à son point de livraison.'
+  }
+];
+
+export const DELIVERY_SPHERES = TRACKING_LIGHTS;
+
+export const SIGNATURE_KINDS = [
+  { id: 'dedicace', label: 'Dédicace' },
+  { id: 'signature', label: 'Signature' },
+  { id: 'interpellation', label: 'Interpellation' }
 ];
 
 export const SIGNATURE_INKS = [

@@ -5,6 +5,7 @@ Allow: /maison/
 Allow: /studio
 Allow: /suivi
 Allow: /signatures
+Allow: /confidentialite
 Allow: /llms.txt
 Allow: /sitemap.xml
 Allow: /api/sitemap

@@ -17,10 +17,10 @@
       "source": "/(.*)",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
-        { "key": "Cross-Origin-Resource-Policy", "value": "same-site" },
+        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" },
+        { "key": "Cross-Origin-Resource-Policy", "value": "cross-origin" },
         { "key": "X-Permitted-Cross-Domain-Policies", "value": "none" },
         { "key": "X-DNS-Prefetch-Control", "value": "on" },
         {
@@ -29,11 +29,11 @@
         },
         {
           "key": "Strict-Transport-Security",
-          "value": "max-age=63072000; includeSubDomains; preload"
+          "value": "max-age=31536000; includeSubDomains"
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; connect-src 'self' https://www.tareference.click https://tareference.click; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; manifest-src 'self'; worker-src 'self' blob:; child-src 'self' blob:; upgrade-insecure-requests"
         }
       ]
     },
@@ -51,7 +51,7 @@
       ]
     },
     {
-      "source": "/(assets|fonts|showroom)/(.*)",
+      "source": "/(assets|fonts)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -70,7 +70,7 @@
       "destination": "/api/indexnow?token=:token"
     },
     {
-      "source": "/((?!api/|assets/|fonts/|showroom/|\\.well-known/|robots\\.txt$|sitemap\\.xml$|llms\\.txt$|site\\.webmanifest$|browserconfig\\.xml$|safari-pinned-tab\\.svg$|favicon.*|apple-touch-icon.*|icon-.*|og-.*|tv-banner.*|mobile-card.*|mstile.*|google[a-z0-9]+\\.html$).*)",
+      "source": "/((?!api/|assets/|fonts/|\\.well-known/|robots\\.txt$|sitemap\\.xml$|llms\\.txt$|site\\.webmanifest$|browserconfig\\.xml$|safari-pinned-tab\\.svg$|favicon.*|apple-touch-icon.*|icon-.*|og-.*|tv-banner.*|mobile-card.*|mstile.*|google[a-z0-9]+\\.html$).*)",
       "destination": "/index.html"
     }
   ]

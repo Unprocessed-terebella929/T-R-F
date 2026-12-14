@@ -4,6 +4,7 @@ export const STORAGE_KEYS = {
   ORDERS: 'taref_client_orders_v3',
   SIGNATURES: 'taref_signatures_v3',
   CART: 'taref_guest_cart_v3',
+  SYSTEM_HALT: 'taref_system_halt_v1',
   FOUNDER_MODE: 'taref_pdg_omnipotent_v1'
 };
 

@@ -1,6 +1,6 @@
 {
   "id": "/",
-  "name": "Ta référence.com — L’essentiel, bien choisi.",
+  "name": "Ta référence — L’essentiel, bien choisi.",
   "short_name": "Ta référence",
   "description": "Maison de sélection à Kinshasa (RDC) : bijouterie, horlogerie, maroquinerie et textiles. Studio 3D, suivi 4 sphères et paiement Mobile Money RDC.",
   "start_url": "/",
@@ -10,7 +10,7 @@
   "orientation": "any",
   "background_color": "#F4EFE4",
   "theme_color": "#F4EFE4",
-  "lang": "fr-CD",
+  "lang": "fr",
   "dir": "ltr",
   "categories": ["shopping", "lifestyle"],
   "icons": [
@@ -69,14 +69,14 @@
       "sizes": "1280x720",
       "type": "image/png",
       "form_factor": "wide",
-      "label": "Ta référence.com — Vitrine Desktop, Mac & Smart TV"
+      "label": "Ta référence — Vitrine Desktop, Mac & Smart TV"
     },
     {
       "src": "/mobile-card-750x1334.png?v=3",
       "sizes": "750x1334",
       "type": "image/png",
       "form_factor": "narrow",
-      "label": "Ta référence.com — Vitrine Mobile iPhone & Android"
+      "label": "Ta référence — Vitrine Mobile iPhone & Android"
     }
   ],
   "shortcuts": [

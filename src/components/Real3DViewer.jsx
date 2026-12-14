@@ -1,20 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 
-// Scène Three.js 100 % ouverte, sans aucune bordure ni cadre autour du produit flottant
-const STAGE_CLS = [
-  'relative w-full overflow-visible',
-  'select-none'
-].join(' ');
+// Scène Three.js 3D Room 100 % ouverte, sans aucune bordure ni cadre rectangulaire autour du produit volumétrique
+const STAGE_CLS = ['relative w-full overflow-visible', 'select-none'].join(' ');
 
 const AURA_STYLES = [
-  'transparent',
-  'radial-gradient(circle at 50% 48%, rgba(242, 224, 188, 0.38) 0%, rgba(244, 239, 228, 0) 66%)',
-  'radial-gradient(circle at 50% 48%, rgba(44, 40, 34, 0.28) 0%, rgba(28, 25, 20, 0) 64%)'
+  'radial-gradient(circle at 50% 48%, rgba(234, 226, 210, 0.52) 0%, rgba(250, 247, 240, 0) 68%)',
+  'radial-gradient(circle at 50% 48%, rgba(242, 218, 172, 0.45) 0%, rgba(244, 239, 228, 0) 68%)',
+  'radial-gradient(circle at 50% 48%, rgba(210, 222, 242, 0.38) 0%, rgba(244, 239, 228, 0) 66%)'
 ];
 
 const SHADOW_CLS = [
   'pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2',
-  'w-32 sm:w-44 h-3.5 rounded-full blur-md transition-opacity duration-300'
+  'w-36 sm:w-48 h-3.5 rounded-full blur-md transition-opacity duration-300'
 ].join(' ');
 
 const CAPTION_BAR_CLS = [
@@ -37,9 +34,11 @@ function usePointerOrbit(stateRef, enabled) {
     if (!enabled) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     stateRef.current.dragging = true;
+    stateRef.current.manualOrbit = true;
     stateRef.current.lastX = e.clientX;
     stateRef.current.lastY = e.clientY;
     stateRef.current.velX = 0;
+    stateRef.current.velY = 0;
   };
   const onPointerMove = (e) => {
     if (!enabled) return;
@@ -49,14 +48,22 @@ function usePointerOrbit(stateRef, enabled) {
     const dy = e.clientY - st.lastY;
     st.lastX = e.clientX;
     st.lastY = e.clientY;
-    st.yaw += dx * 0.011;
-    st.pitch = Math.max(-0.45, Math.min(0.45, st.pitch + dy * 0.007));
+    st.yaw += dx * 0.0115;
+    st.pitch = Math.max(-0.75, Math.min(0.75, st.pitch + dy * 0.0085));
     st.velX = dx * 0.005;
+    st.velY = dy * 0.003;
   };
   const onPointerUp = () => {
     stateRef.current.dragging = false;
   };
-  return { onPointerDown, onPointerMove, onPointerUp };
+  const onWheel = (e) => {
+    if (!enabled) return;
+    const st = stateRef.current;
+    const cur = st.userZoom || 1.0;
+    const next = Math.max(0.78, Math.min(1.42, cur - e.deltaY * 0.0008));
+    st.userZoom = next;
+  };
+  return { onPointerDown, onPointerMove, onPointerUp, onWheel };
 }
 
 export function Real3DViewer({
@@ -68,36 +75,56 @@ export function Real3DViewer({
   restYawDeg = -26,
   phaseOffset = 0,
   side = 'front',
-  spinMode = '180',
+  angleTargetDeg = null,
+  pitchTargetDeg = null,
+  spinMode = '360',
   autoRotate = false,
   zoom = 1.0,
-  relief = 0.65,
-  quality = 'standard',
+  relief = 0.88,
+  quality = 'hd',
   lightPreset = 0,
   speed = 1,
   autoCutout = true,
   interactiveOrbit = true,
   showShadow = true,
   showCaption = false,
-  heightClass = 'h-[320px] sm:h-[430px] lg:h-[480px]'
+  heightClass = 'h-[320px] sm:h-[430px] lg:h-[470px]'
 }) {
   const sources = resolveImageSources(image, angles3D);
   const sourcesKey = `${sources.join('|')}::${backImage}`;
-  const targetYawRad = side === 'back' ? Math.PI : 0;
+  const targetYawRad =
+    typeof angleTargetDeg === 'number'
+      ? (angleTargetDeg * Math.PI) / 180
+      : side === 'back'
+        ? Math.PI
+        : 0;
+  const targetPitchRad =
+    typeof pitchTargetDeg === 'number'
+      ? (pitchTargetDeg * Math.PI) / 180
+      : 0.04;
 
   const canvasRef = useRef(null);
   const initialYaw =
     mode === 'rail' ? (restYawDeg * Math.PI) / 180 : targetYawRad;
   const stateRef = useRef({
     yaw: initialYaw,
-    pitch: 0.02,
+    pitch: 0.04,
     roll: 0,
     velX: 0,
+    velY: 0,
+    userZoom: 1.0,
+    manualOrbit: false,
     dragging: false,
     lastX: 0,
     lastY: 0,
     time: 0
   });
+
+  useEffect(() => {
+    stateRef.current.manualOrbit = false;
+    stateRef.current.velX = 0;
+    stateRef.current.velY = 0;
+  }, [angleTargetDeg, pitchTargetDeg, autoRotate, sourcesKey]);
 
   const propsRef = useRef({});
   propsRef.current = {
@@ -107,6 +134,7 @@ export function Real3DViewer({
     phaseOffset,
     side,
     targetYawRad,
+    targetPitchRad,
     spinMode,
     autoRotate,
     zoom,
@@ -142,63 +170,63 @@ export function Real3DViewer({
         });
       })
       .catch(() => active && setWebglError(true));
+
     return () => {
       active = false;
       disposeScene?.();
     };
-  }, [sourcesKey, relief, quality, autoCutout]);
+  }, [sourcesKey]);
 
-  const canDrag = mode !== 'rail' && interactiveOrbit;
-  const handlers = usePointerOrbit(stateRef, canDrag);
+  const orbit = usePointerOrbit(stateRef, interactiveOrbit);
   const auraBg = AURA_STYLES[lightPreset] || AURA_STYLES[0];
-  const cursorCls = canDrag
-    ? 'cursor-grab active:cursor-grabbing'
-    : 'cursor-pointer';
+  const cursorCls = interactiveOrbit
+    ? 'cursor-grab active:cursor-grabbing touch-none'
+    : 'pointer-events-none';
 
-  if (webglError) {
-    return (
-      <div className={`${FALLBACK_CLS} ${heightClass}`}>
-        <img
-          src={image}
-          alt="Pièce 3D sans cadre"
-          className="w-full h-full object-contain drop-shadow-lg"
-        />
-      </div>
-    );
+  if (!sources.length) {
+    return null;
   }
 
   return (
-    <div className="w-full">
+    <div className={STAGE_CLS} data-no-swipe="true">
       <div
-        data-no-swipe={canDrag ? 'true' : undefined}
-        onPointerDown={handlers.onPointerDown}
-        onPointerMove={handlers.onPointerMove}
-        onPointerUp={handlers.onPointerUp}
-        onPointerCancel={handlers.onPointerUp}
-        style={{
-          touchAction: canDrag ? 'none' : 'pan-y',
-          background: auraBg
-        }}
-        className={`${STAGE_CLS} ${cursorCls} ${heightClass}`}
+        style={{ background: auraBg }}
+        className={`relative w-full ${heightClass} flex items-center justify-center`}
       >
         {showShadow && (
           <div
-            className={SHADOW_CLS}
-            style={{
-              background: 'rgba(28, 25, 20, 0.12)',
-              opacity: mode === 'rail' && !hovered ? 0.55 : 0.85
-            }}
             aria-hidden="true"
+            style={{ backgroundColor: 'rgba(28, 25, 20, 0.18)' }}
+            className={SHADOW_CLS}
           />
         )}
-        <canvas ref={canvasRef} className="w-full h-full block" />
+
+        {webglError ? (
+          <div className={`${FALLBACK_CLS} ${heightClass}`}>
+            <img
+              src={sources[0]}
+              alt="Aperçu 3D Room"
+              className="max-h-full max-w-full object-contain drop-shadow-lg"
+            />
+          </div>
+        ) : (
+          <canvas
+            ref={canvasRef}
+            onPointerDown={orbit.onPointerDown}
+            onPointerMove={orbit.onPointerMove}
+            onPointerUp={orbit.onPointerUp}
+            onPointerCancel={orbit.onPointerUp}
+            onWheel={orbit.onWheel}
+            aria-label="Scène interactive 3D Room 360 degrés"
+            className={`w-full h-full block bg-transparent ${cursorCls}`}
+          />
+        )}
       </div>
+
       {showCaption && (
         <div className={CAPTION_BAR_CLS}>
-          <span>
-            Three.js 3D · <strong className="font-mono">{angleDeg}°</strong>
-          </span>
-          <span>Flottaison sans cadre · Glissez à 360°</span>
+          <span>3D Room · Volume Intégral 360°</span>
+          <span>{angleDeg}°</span>
         </div>
       )}
     </div>

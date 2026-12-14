@@ -1,5 +1,10 @@
 import crypto from 'node:crypto';
-import { createBoundedRateLimiter } from './_scaleCache.js';
+import {
+  createBoundedRateLimiter,
+  enqueueCoalescedMutation,
+  getActiveSystemHalt,
+  getCoalescedStoreState
+} from './_scaleCache.js';
 import {
   SASPAY_NETWORKS,
   createCheckoutSession,
@@ -199,6 +204,15 @@ export default async function handler(req, res) {
     return res.status(HTTP_BAD_REQUEST).json({ error: input.error });
   }
   try {
+    const sbUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+    const sbKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+    if (sbUrl && sbKey) {
+      const stateEntry = await getCoalescedStoreState({ url: sbUrl, key: sbKey }).catch(() => null);
+      const activeHalt = getActiveSystemHalt(stateEntry?.payload);
+      if (activeHalt) {
+        return res.status(503).json({ error: activeHalt.reason, halted: true, until: activeHalt.until });
+      }
+    }
     const cfg = await resolveSasPay();
     if (!cfg.apiKey) {
       return res
@@ -207,6 +221,24 @@ export default async function handler(req, res) {
     }
     const result = await dispatchSasPay(cfg, input);
     if (!result.ok) {
+      if (sbUrl && sbKey) {
+        enqueueCoalescedMutation({ url: sbUrl, key: sbKey }, (current) => {
+          const base = current || {};
+          const inc = {
+            id: `INC-${Date.now()}`,
+            actorType: 'acheteur',
+            actor: `${input.firstName} ${input.lastName}`.trim(),
+            phone: input.phone || '',
+            amount: input.amount,
+            currency: input.currency,
+            operator: input.netInfo.label,
+            reason: String(result.error || 'Paiement refusé par passerelle SasPay').slice(0, 220),
+            resolved: false,
+            createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19)
+          };
+          return { ...base, incidents: [inc, ...(base.incidents || [])].slice(0, 150) };
+        }).catch(() => {});
+      }
       return res
         .status(resolveErrorStatus(result.httpStatus))
         .json({ error: result.error });

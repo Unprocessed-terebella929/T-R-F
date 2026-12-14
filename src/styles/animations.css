@@ -149,3 +149,9 @@
     animation: none;
   }
 }
+
+.animate-tab-enter:focus-visible,
+.animate-rise:focus-visible {
+  outline: 2px solid #4e4634;
+  outline-offset: 2px;
+}

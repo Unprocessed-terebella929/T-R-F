@@ -87,14 +87,28 @@ function CartItemsList({ items, onRemove }) {
   );
 }
 
-function CartSummary({ total, items, onCheckout }) {
+function CartSummary({ total, items, isHalted, onCheckout, onPaymentIncident }) {
+  if (isHalted) {
+    return (
+      <div className="pt-4 border-t border-[#4E4634]/15 shrink-0">
+        <p className="text-xs text-center text-[#7A1F1F] bg-[#FAF0EE] border border-[#7A1F1F]/20 rounded-xl p-3 font-medium">
+          Les commandes sont temporairement en pause (arrêt programmé par la Direction).
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="pt-4 space-y-2.5 border-t border-[#4E4634]/15 shrink-0">
       <div className="flex justify-between text-sm font-bold">
         <span>Total</span>
         <span>{total} $</span>
       </div>
-      <SasPayCheckout total={total} items={items} onSuccessOrder={onCheckout} />
+      <SasPayCheckout
+        total={total}
+        items={items}
+        onSuccessOrder={onCheckout}
+        onPaymentIncident={onPaymentIncident}
+      />
       <button
         type="button"
         onClick={() => onCheckout({ paymentMethod: 'Paiement à la livraison' })}
@@ -106,7 +120,15 @@ function CartSummary({ total, items, onCheckout }) {
   );
 }
 
-export function CartDrawer({ isOpen, items, onClose, onRemove, onCheckout }) {
+export function CartDrawer({
+  isOpen,
+  items,
+  isHalted = false,
+  onClose,
+  onRemove,
+  onCheckout,
+  onPaymentIncident
+}) {
   if (!isOpen) {
     return null;
   }
@@ -130,7 +152,13 @@ export function CartDrawer({ isOpen, items, onClose, onRemove, onCheckout }) {
           <CartItemsList items={items} onRemove={onRemove} />
         </div>
         {items.length > 0 && (
-          <CartSummary total={total} items={items} onCheckout={onCheckout} />
+          <CartSummary
+            total={total}
+            items={items}
+            isHalted={isHalted}
+            onCheckout={onCheckout}
+            onPaymentIncident={onPaymentIncident}
+          />
         )}
       </aside>
     </div>

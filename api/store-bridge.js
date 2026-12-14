@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import {
   createBoundedRateLimiter,
   enqueueCoalescedMutation,
+  getActiveSystemHalt,
   getCoalescedStoreState,
   putFullStoreState
 } from './_scaleCache.js';
@@ -9,7 +10,9 @@ import {
 const ALLOWED_ORIGINS = [
   'https://tareference.click',
   'https://www.tareference.click',
-  'https://cockpit.tareference.click'
+  'https://cockpit.tareference.click',
+  'http://localhost:5173',
+  'http://localhost:5174'
 ];
 
 const SESSION_TTL_MS = 86400000;
@@ -125,15 +128,20 @@ function sanitizeClientOrder(item) {
     return null;
   }
   const rawTotal = Number(item.totalUsd ?? item.amount) || 0;
-  const safeItems = Array.isArray(item.items)
+    const safeItems = Array.isArray(item.items)
     ? item.items.slice(0, 30).map((it) => ({
         id: cleanStr(it?.id, 64),
         title: cleanStr(it?.title, 80),
         price: Math.max(0, Math.min(Number(it?.price) || 0, 100000)),
-        supplier: cleanStr(it?.supplier, 64)
+        supplier: cleanStr(it?.supplier, 64),
+        ownerKeyId: cleanStr(it?.ownerKeyId, 64),
+        tracerId: cleanStr(it?.tracerId, 64)
       }))
     : [];
   const paymentId = cleanStr(item.paymentId || item.depositId, 80);
+  const departed = Boolean(item.departed ?? (Number(item.step) >= 2));
+  const arrived = Boolean(item.arrived ?? (Number(item.step) >= 4));
+  const step = arrived ? 4 : departed ? 2 : Math.min(4, Math.max(1, Number(item.step) || 1));
   return {
     id: cleanStr(item.id, 64) || `CMD-${Date.now()}`,
     customer: cleanStr(item.customer, 80),
@@ -145,11 +153,15 @@ function sanitizeClientOrder(item) {
     currency: item.currency === 'CDF' ? 'CDF' : 'USD',
     confirmed: Boolean(item.confirmed || paymentId),
     status: cleanStr(item.status, 32) || (paymentId ? 'confirme' : 'a_confirmer'),
+    hasProblem: Boolean(item.hasProblem),
+    problemReason: cleanStr(item.problemReason, 220),
     paymentId,
     itemsSummary: cleanStr(item.itemsSummary, MAX_MESSAGE_FIELD),
     items: safeItems,
     date: cleanStr(item.date, 16) || new Date().toISOString().split('T')[0],
-    step: Math.min(4, Math.max(1, Number(item.step) || 1)),
+    departed,
+    arrived,
+    step,
     createdAt: cleanStr(item.createdAt, 32) || new Date().toISOString()
   };
 }
@@ -173,15 +185,28 @@ function sanitizeClientSignature(item) {
     : [];
   const votes = Math.max(1, voters.length || Number(item.votes) || 1);
 
+  const allowedKinds = new Set([
+    'dedicace',
+    'signature',
+    'interpellation',
+    'proposition',
+    'requete'
+  ]);
+  const rawKind = cleanStr(item.kind, 24).toLowerCase();
+  const kind = allowedKinds.has(rawKind) ? rawKind : 'signature';
+
   return {
     id:
       cleanStr(item.id, 64) ||
       `SIG-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
-    author: cleanStr(item.author || item.name, 64) || 'Abonné',
+    kind,
+    source: cleanStr(item.source, 24) || 'vitrine',
+    author: cleanStr(item.author || item.name, 64) || 'Visiteur',
+    subscriberId: cleanStr(item.subscriberId, 64),
     city: cleanStr(item.city, 48) || 'Kinshasa',
     note: text,
     message: text,
-    aspect: cleanStr(item.aspect, 48) || 'Proposition',
+    aspect: cleanStr(item.aspect, 48) || 'Signature',
     votes,
     voters,
     decision: cleanStr(item.decision, 24) || 'ouvert',
@@ -235,7 +260,31 @@ function mergeClientEvent(current, event) {
     const existing = (base.signatures || []).filter((s) => s.id !== safeSig.id);
     return {
       ...base,
-      signatures: [safeSig, ...existing].slice(0, 150)
+      signatures: [
+        {
+          ...safeSig,
+          productId: cleanStr(event.item?.productId, 64),
+          productTitle: cleanStr(event.item?.productTitle, 80)
+        },
+        ...existing
+      ].slice(0, 200)
+    };
+  }
+  if (event.type === 'product-use') {
+    const pid = cleanStr(event.item?.productId, 64);
+    if (!pid) return base;
+    const prevUses = Array.isArray(base.productUses) ? base.productUses : [];
+    const useEntry = {
+      id: `USE-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      productId: pid,
+      productTitle: cleanStr(event.item?.productTitle, 80),
+      action: cleanStr(event.item?.action, 32) || 'studio_3d',
+      actor: cleanStr(event.item?.actor, 48) || 'Visiteur',
+      createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16)
+    };
+    return {
+      ...base,
+      productUses: [useEntry, ...prevUses].slice(0, 400)
     };
   }
   if (event.type === 'vote') {
@@ -264,7 +313,29 @@ function mergeClientEvent(current, event) {
     if (!log) return base;
     return {
       ...base,
-      accessLogs: [log, ...(base.accessLogs || [])].slice(0, 200)
+      accessLogs: [log, ...(base.accessLogs || [])].slice(0, 250)
+    };
+  }
+  if (event.type === 'payment-incident') {
+    const it = event.item || {};
+    const reason = cleanStr(it.reason || it.error, 220);
+    if (!reason) return base;
+    const incident = {
+      id: `INC-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`,
+      actorType: it.actorType === 'vendeur' ? 'vendeur' : 'acheteur',
+      actor: cleanStr(it.actor || it.customer, 80) || 'Client',
+      phone: cleanStr(it.phone, 24),
+      amount: Math.max(0, Math.min(Number(it.amount) || 0, 100000)),
+      currency: it.currency === 'CDF' ? 'CDF' : 'USD',
+      operator: cleanStr(it.operator, 40),
+      reason,
+      orderId: cleanStr(it.orderId || it.paymentId, 64),
+      resolved: false,
+      createdAt: new Date().toISOString().replace('T', ' ').slice(0, 19)
+    };
+    return {
+      ...base,
+      incidents: [incident, ...(base.incidents || [])].slice(0, 150)
     };
   }
   return base;
@@ -279,7 +350,7 @@ async function handleGet(req, cfg, res) {
   const entry = await getCoalescedStoreState(cfg);
   res.setHeader(
     'Cache-Control',
-    'public, max-age=2, s-maxage=8, stale-while-revalidate=60'
+    'no-store, no-cache, must-revalidate'
   );
   if (entry.etag) {
     res.setHeader('ETag', entry.etag);
@@ -325,6 +396,17 @@ async function handlePost(req, cfg, res) {
     }
     if (!checkEventRate(req)) {
       return res.status(429).json({ error: 'Trop de requêtes rapprochées.' });
+    }
+    if (body?.type !== 'presence') {
+      const currentEntry = await getCoalescedStoreState(cfg).catch(() => null);
+      const activeHalt = getActiveSystemHalt(currentEntry?.payload);
+      if (activeHalt) {
+        return res.status(503).json({
+          error: activeHalt.reason,
+          halted: true,
+          until: activeHalt.until
+        });
+      }
     }
     const saved = await enqueueCoalescedMutation(cfg, (current) =>
       mergeClientEvent(current, body)

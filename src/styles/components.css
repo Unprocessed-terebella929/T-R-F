@@ -262,3 +262,23 @@
   opacity: 1;
   transform: translate3d(0, 0, 0);
 }
+
+.btn-limewood:focus-visible,
+.btn-vintage-ghost:focus-visible,
+.mobile-dock-tab:focus-visible,
+.back-to-top:focus-visible {
+  outline: 2.5px solid var(--limewood-deep);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .back-to-top,
+  .mobile-bottom-dock,
+  .mobile-dock-tab,
+  .archival-card,
+  .archival-card::before,
+  .btn-limewood,
+  .btn-vintage-ghost {
+    transition-duration: 0ms;
+  }
+}

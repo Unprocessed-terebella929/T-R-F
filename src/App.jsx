@@ -3,14 +3,13 @@ import { AppShell } from './components/AppSubViews.jsx';
 import { syncCatalogJsonLd } from './seo/seoManager.js';
 import { useAtmosphericMotion } from './hooks/useAtmosphericMotion.js';
 import { useStoreState } from './hooks/useStoreCatalog.js';
-import { useAppNavigation, useImportModal } from './hooks/useAppNavigation.js';
+import { useAppNavigation } from './hooks/useAppNavigation.js';
 
 export default function App() {
   const store = useStoreState();
   const [studioItem, setStudioItem] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
-  const { importOpen, closePrivatePanel } = useImportModal();
-  const nav = useAppNavigation(cartOpen, importOpen);
+  const nav = useAppNavigation(cartOpen, false);
   const glowDissolved = useAtmosphericMotion();
 
   useEffect(() => {
@@ -21,6 +20,7 @@ export default function App() {
     onOpenCart: () => setCartOpen(true),
     onCloseCart: () => setCartOpen(false),
     onAddToCart: (item) => {
+      store.trackProductUse(item, 'panier');
       store.addToCart(item);
       setCartOpen(true);
     },
@@ -42,8 +42,6 @@ export default function App() {
       studioItem={studioItem}
       onSelectItem={setStudioItem}
       cartOpen={cartOpen}
-      importOpen={importOpen}
-      onCloseImport={closePrivatePanel}
       glowDissolved={glowDissolved}
       actions={actions}
     />

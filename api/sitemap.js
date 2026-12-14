@@ -8,14 +8,14 @@ const STATIC_ROUTES = [
     changefreq: 'daily',
     priority: '1.0',
     image: `${SITE_URL}/og-tareference.png`,
-    title: 'Ta référence.com — L’essentiel, bien choisi. | Kinshasa, RDC'
+    title: 'Ta référence — L’essentiel, bien choisi. | Kinshasa, RDC'
   },
   {
     path: '/boutique',
     changefreq: 'daily',
     priority: '0.95',
     image: `${SITE_URL}/og-tareference-square.png`,
-    title: 'Boutique Ta référence.com — Sélection complète à Kinshasa'
+    title: 'Boutique Ta référence — Sélection complète à Kinshasa'
   },
   { path: '/maison/bijouterie', changefreq: 'daily', priority: '0.9' },
   { path: '/maison/horlogerie', changefreq: 'daily', priority: '0.9' },
@@ -26,10 +26,11 @@ const STATIC_ROUTES = [
     changefreq: 'weekly',
     priority: '0.85',
     image: `${SITE_URL}/tv-banner-1280x720.png`,
-    title: 'Studio d’examen 3D Volumétrique — Ta référence.com'
+    title: 'Studio d’examen 3D Volumétrique — Ta référence'
   },
   { path: '/suivi', changefreq: 'weekly', priority: '0.75' },
-  { path: '/signatures', changefreq: 'weekly', priority: '0.8' }
+  { path: '/signatures', changefreq: 'weekly', priority: '0.8' },
+  { path: '/confidentialite', changefreq: 'monthly', priority: '0.6' }
 ];
 
 function escapeXml(value) {

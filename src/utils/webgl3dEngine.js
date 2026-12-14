@@ -6,27 +6,29 @@ import {
   mat4Perspective
 } from './webgl3dShaders.js';
 
-const MAX_WORLD_AXIS = 0.96;
-const CONTOUR_PINCH_THICK = 0.008;
-const BACK_RELIEF_RATIO = 0.82;
+const MAX_WORLD_AXIS = 0.94;
+const BACK_RELIEF_RATIO = 0.94;
+const SHOULDER_DEPTH_RATIO = 0.34;
+const FLANK_BULGE_WORLD = 0.042;
 const FOV_DEGREES = 38;
 const NEAR_CLIP = 0.1;
 const FAR_CLIP = 25;
-const MASK_CULL_THRESHOLD = 0.025;
+const MASK_CULL_THRESHOLD = 0.06;
+const ACTIVE_CELL_THRESHOLD = 0.22;
 
-function computeGeodesicDome(mask, w, h) {
+function computeEllipticalGeodesicDome(mask, w, h) {
   const total = w * h;
   let dist = new Float32Array(total);
   for (let i = 0; i < total; i += 1) {
-    dist[i] = mask[i] > 0.1 ? 1.0 : 0.0;
+    dist[i] = mask[i] > 0.14 ? 1.0 : 0.0;
   }
-  const passes = Math.max(8, Math.round(Math.min(w, h) * 0.22));
+  const passes = Math.max(10, Math.round(Math.min(w, h) * 0.26));
   for (let p = 0; p < passes; p += 1) {
     const next = new Float32Array(total);
     for (let y = 1; y < h - 1; y += 1) {
       for (let x = 1; x < w - 1; x += 1) {
         const idx = y * w + x;
-        if (mask[idx] <= 0.08) {
+        if (mask[idx] <= 0.1) {
           next[idx] = 0;
           continue;
         }
@@ -50,13 +52,16 @@ function computeGeodesicDome(mask, w, h) {
 
   let maxD = 0.001;
   for (let i = 0; i < total; i += 1) {
-    if (dist[i] > maxD) {
-      maxD = dist[i];
-    }
+    if (dist[i] > maxD) maxD = dist[i];
   }
+
+  // Elliptical rounded cross-section: gives full volume at 3/4 (45°) and profile (90°) flanks
   const dome = new Float32Array(total);
   for (let i = 0; i < total; i += 1) {
-    dome[i] = Math.pow(dist[i] / maxD, 0.58);
+    const norm = Math.min(1, dist[i] / maxD);
+    const inv = 1 - Math.min(1, norm * 1.18);
+    const ellip = Math.sqrt(Math.max(0, 1 - inv * inv));
+    dome[i] = ellip * 0.78 + Math.pow(norm, 0.52) * 0.22;
   }
   return dome;
 }
@@ -80,6 +85,79 @@ function blurScalarPass(src, dst, w, h) {
       dst[y * w + x] = sum / cnt;
     }
   }
+}
+
+// Builds an inward-propagated UV table so every contour & flank vertex samples opaque product texture (zero transparent edge dropout!)
+function buildInwardOpaqueUvField(mask, w, h) {
+  const total = w * h;
+  const safeU = new Float32Array(total);
+  const safeV = new Float32Array(total);
+  const valid = new Uint8Array(total);
+
+  for (let y = 0; y < h; y += 1) {
+    const v = y / Math.max(1, h - 1);
+    for (let x = 0; x < w; x += 1) {
+      const idx = y * w + x;
+      const u = x / Math.max(1, w - 1);
+      safeU[idx] = u;
+      safeV[idx] = v;
+      // Only treat solidly interior texels (mask >= 0.88 and surrounded by opaque neighbors) as seed UVs
+      if (
+        mask[idx] >= 0.88 &&
+        x > 1 &&
+        x < w - 2 &&
+        y > 1 &&
+        y < h - 2 &&
+        mask[idx - 1] >= 0.72 &&
+        mask[idx + 1] >= 0.72 &&
+        mask[idx - w] >= 0.72 &&
+        mask[idx + w] >= 0.72
+      ) {
+        valid[idx] = 1;
+      }
+    }
+  }
+
+  // Propagate interior opaque UVs outward by 6 rings to cover all contour & flank bevel vertices
+  const dirs = [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1]
+  ];
+  for (let ring = 0; ring < 7; ring += 1) {
+    const nextValid = new Uint8Array(valid);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const idx = y * w + x;
+        if (valid[idx]) continue;
+        let uSum = 0;
+        let vSum = 0;
+        let cnt = 0;
+        for (let d = 0; d < dirs.length; d += 1) {
+          const nx = x + dirs[d][0];
+          const ny = y + dirs[d][1];
+          if (nx >= 0 && nx < w && ny >= 0 && ny < h && valid[ny * w + nx]) {
+            uSum += safeU[ny * w + nx];
+            vSum += safeV[ny * w + nx];
+            cnt += 1;
+          }
+        }
+        if (cnt > 0) {
+          safeU[idx] = uSum / cnt;
+          safeV[idx] = vSum / cnt;
+          nextValid[idx] = 1;
+        }
+      }
+    }
+    valid.set(nextValid);
+  }
+
+  return { safeU, safeV };
 }
 
 export function prepareIsolatedFrames(imgs, profile, autoCutout = true) {
@@ -106,19 +184,38 @@ export function computeDepthMap(isolatedSource, profile) {
   for (let i = 0; i < total; i += 1) {
     const idx = i * 4;
     mask[i] = data[idx + 3] / 255;
-    luma[i] = (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
+    luma[i] =
+      (0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2]) / 255;
   }
 
-  const dome = computeGeodesicDome(mask, w, h);
+  const lumaBlur = new Float32Array(total);
+  const lumaBlur2 = new Float32Array(total);
+  blurScalarPass(luma, lumaBlur, w, h);
+  blurScalarPass(lumaBlur, lumaBlur2, w, h);
+
+  const dome = computeEllipticalGeodesicDome(mask, w, h);
   const rawDepth = new Float32Array(total);
   for (let i = 0; i < total; i += 1) {
-    const m = Math.pow(mask[i], 0.75);
-    rawDepth[i] = m * (dome[i] * 0.8 + luma[i] * 0.2 * Math.max(0.25, dome[i]));
+    if (mask[i] <= MASK_CULL_THRESHOLD) {
+      rawDepth[i] = 0;
+      continue;
+    }
+    const edgeProfile = Math.sqrt(Math.min(1, Math.max(0, (mask[i] - 0.04) / 0.86)));
+    // Combine anatomical rounded dome + local surface topography folds/creases
+    const microFold = (luma[i] - lumaBlur2[i]) * 0.45;
+    const baseShading = (lumaBlur[i] - 0.35) * 0.16;
+    const combined = Math.max(
+      0.04,
+      dome[i] * 0.84 + (baseShading + microFold) * Math.max(0.32, dome[i])
+    );
+    rawDepth[i] = edgeProfile * combined;
   }
 
   const smooth = new Float32Array(total);
   blurScalarPass(rawDepth, smooth, w, h);
   blurScalarPass(smooth, rawDepth, w, h);
+
+  const { safeU, safeV } = buildInwardOpaqueUvField(mask, w, h);
 
   const srcW = isolatedSource.width || w;
   const srcH = isolatedSource.height || h;
@@ -126,27 +223,69 @@ export function computeDepthMap(isolatedSource, profile) {
   const aspectW = ratio >= 1 ? MAX_WORLD_AXIS : MAX_WORLD_AXIS * ratio;
   const aspectH = ratio >= 1 ? MAX_WORLD_AXIS / ratio : MAX_WORLD_AXIS;
 
-  return { depth: rawDepth, mask, aspectW, aspectH };
+  return { depth: rawDepth, mask, safeU, safeV, aspectW, aspectH };
+}
+
+function snapContourPosition(x, y, grid) {
+  const { mask, w, h, aspectW, aspectH } = grid;
+  let u = x / (w - 1);
+  let v = y / (h - 1);
+  const idx = y * w + x;
+  const m = mask[idx];
+
+  // Pull sub-threshold perimeter vertices tightly onto the mask iso-contour so front & back meet seamlessly at Z=0
+  if (m < 0.45 && x > 0 && x < w - 1 && y > 0 && y < h - 1) {
+    const gx = mask[idx + 1] - mask[idx - 1];
+    const gy = mask[idx + w] - mask[idx - w];
+    const gLen = Math.hypot(gx, gy);
+    if (gLen > 0.04) {
+      const pull = ((0.45 - m) * 0.68) / gLen;
+      u = Math.min(1, Math.max(0, u + (gx * pull) / (w - 1)));
+      v = Math.min(1, Math.max(0, v + (gy * pull) / (h - 1)));
+    }
+  }
+  return {
+    px: (u - 0.5) * 2 * aspectW,
+    py: (0.5 - v) * 2 * aspectH
+  };
+}
+
+function buildActiveVertexMap(mask, w, h) {
+  const active = new Uint8Array(w * h);
+  for (let y = 0; y < h - 1; y += 1) {
+    for (let x = 0; x < w - 1; x += 1) {
+      const b = y * w + x;
+      const maxM = Math.max(mask[b], mask[b + 1], mask[b + w], mask[b + w + 1]);
+      if (maxM >= ACTIVE_CELL_THRESHOLD) {
+        active[b] = 1;
+        active[b + 1] = 1;
+        active[b + w] = 1;
+        active[b + w + 1] = 1;
+      }
+    }
+  }
+  return active;
 }
 
 function pushSilhouetteFaceVertices(mesh, grid, opts) {
   const { positions, uvs } = mesh;
-  const { depth, mask, w, h, aspectW, aspectH } = grid;
+  const { depth, mask, activeVerts, safeU, safeV, w, h } = grid;
+  const shoulderMin = opts.scaleZ * SHOULDER_DEPTH_RATIO;
   for (let y = 0; y < h; y += 1) {
-    const v = y / (h - 1);
-    const py = (0.5 - v) * 2 * aspectH;
     for (let x = 0; x < w; x += 1) {
-      const u = x / (w - 1);
-      const px = (u - 0.5) * 2 * aspectW;
       const idx = y * w + x;
       const m = mask[idx];
-      // Taper thickness to 0 right at the product silhouette contour: zero rectangular slab edge!
-      const halfZ =
-        m <= MASK_CULL_THRESHOLD
-          ? 0
-          : m * CONTOUR_PINCH_THICK + depth[idx] * opts.scaleZ;
+      const isAct = activeVerts ? activeVerts[idx] === 1 : m > MASK_CULL_THRESHOLD;
+      const { px, py } = snapContourPosition(x, y, grid);
+      // Full 3D shoulder + volumetric dome thickness on all active product vertices; 0 on culled outer background
+      const domeZ = depth[idx] * opts.scaleZ;
+      const halfZ = !isAct
+        ? 0
+        : Math.max(shoulderMin, shoulderMin * 0.55 + domeZ * 0.85);
       positions.push(px, py, opts.zSign * halfZ);
-      uvs.push(opts.flipU ? 1 - u : u, v);
+      const texU = safeU ? safeU[idx] : x / (w - 1);
+      const texV = safeV ? safeV[idx] : y / (h - 1);
+      uvs.push(opts.flipU ? 1 - texU : texU, texV);
     }
   }
 }
@@ -157,13 +296,12 @@ function pushCulledSilhouetteTriangles(indices, grid, face) {
   for (let y = 0; y < h - 1; y += 1) {
     for (let x = 0; x < w - 1; x += 1) {
       const base = y * w + x;
-      const maxMask = Math.max(
-        mask[base],
-        mask[base + 1],
-        mask[base + w],
-        mask[base + w + 1]
-      );
-      if (maxMask < MASK_CULL_THRESHOLD) {
+      const m0 = mask[base];
+      const m1 = mask[base + 1];
+      const m2 = mask[base + w];
+      const m3 = mask[base + w + 1];
+      const maxMask = Math.max(m0, m1, m2, m3);
+      if (maxMask < 0.22) {
         continue;
       }
       const i0 = offset + base;
@@ -174,6 +312,82 @@ function pushCulledSilhouetteTriangles(indices, grid, face) {
         indices.push(i0, i1, i2, i1, i3, i2);
       } else {
         indices.push(i0, i2, i1, i1, i2, i3);
+      }
+    }
+  }
+}
+
+// Build true 3D multi-ring curved lateral side-walls along every top, bottom, left & right silhouette boundary!
+function pushWatertightFlankStitchTriangles(mesh, indices, grid, backOffset, ringsCount = 4) {
+  const { mask, w, h } = grid;
+  const { positions, uvs } = mesh;
+
+  const isActiveCell = (cx, cy) => {
+    if (cx < 0 || cx >= w - 1 || cy < 0 || cy >= h - 1) return false;
+    const b = cy * w + cx;
+    return Math.max(mask[b], mask[b + 1], mask[b + w], mask[b + w + 1]) >= ACTIVE_CELL_THRESHOLD;
+  };
+
+  // Cache intermediate curved ring vertices per (gridVertexIdx, ringStep) so adjacent lateral faces share smooth normals
+  const ringVertCache = new Map();
+  const getFlankRingVertex = (vIdx, step, stepsTotal, outNx, outNy) => {
+    if (step === 0) return vIdx;
+    if (step === stepsTotal) return backOffset + vIdx;
+    const key = `${vIdx}_${step}_${Math.round(outNx * 10)}_${Math.round(outNy * 10)}`;
+    const cached = ringVertCache.get(key);
+    if (cached !== undefined) return cached;
+
+    const fx = positions[vIdx * 3];
+    const fy = positions[vIdx * 3 + 1];
+    const fz = positions[vIdx * 3 + 2];
+    const bz = positions[(backOffset + vIdx) * 3 + 2];
+
+    // Semi-elliptical angle theta from +PI/2 (front shoulder) through 0 (90° lateral equator) to -PI/2 (back shoulder)
+    const t = step / stepsTotal;
+    const theta = (0.5 - t) * Math.PI;
+    const bulge = Math.cos(theta) * FLANK_BULGE_WORLD;
+    const halfSpan = (fz - bz) * 0.5;
+    const midZ = (fz + bz) * 0.5;
+    const pz = midZ + Math.sin(theta) * halfSpan;
+
+    const newIdx = positions.length / 3;
+    positions.push(fx + outNx * bulge, fy + outNy * bulge, pz);
+    const fu = uvs[vIdx * 2];
+    const fv = uvs[vIdx * 2 + 1];
+    uvs.push(fu, fv);
+    ringVertCache.set(key, newIdx);
+    return newIdx;
+  };
+
+  const emitCurvedEdgeStrip = (fA, fB, outNx, outNy) => {
+    for (let s = 0; s < ringsCount; s += 1) {
+      const rA0 = getFlankRingVertex(fA, s, ringsCount, outNx, outNy);
+      const rB0 = getFlankRingVertex(fB, s, ringsCount, outNx, outNy);
+      const rA1 = getFlankRingVertex(fA, s + 1, ringsCount, outNx, outNy);
+      const rB1 = getFlankRingVertex(fB, s + 1, ringsCount, outNx, outNy);
+      indices.push(rA0, rB0, rA1, rB0, rB1, rA1);
+    }
+  };
+
+  for (let y = 0; y < h - 1; y += 1) {
+    for (let x = 0; x < w - 1; x += 1) {
+      if (!isActiveCell(x, y)) continue;
+      const b = y * w + x;
+      // Top side-wall (+Y outward normal)
+      if (!isActiveCell(x, y - 1)) {
+        emitCurvedEdgeStrip(b, b + 1, 0, 1);
+      }
+      // Bottom side-wall (-Y outward normal)
+      if (!isActiveCell(x, y + 1)) {
+        emitCurvedEdgeStrip(b + w + 1, b + w, 0, -1);
+      }
+      // Left side-wall (-X outward normal)
+      if (!isActiveCell(x - 1, y)) {
+        emitCurvedEdgeStrip(b + w, b, -1, 0);
+      }
+      // Right side-wall (+X outward normal)
+      if (!isActiveCell(x + 1, y)) {
+        emitCurvedEdgeStrip(b + 1, b + w + 1, 1, 0);
       }
     }
   }
@@ -221,12 +435,15 @@ export function buildSculptedSolid(depthData, reliefStrength, profile) {
   const mask = isLegacyArray
     ? new Float32Array(w * h).fill(1)
     : depthData.mask;
+  const safeU = isLegacyArray ? null : depthData.safeU;
+  const safeV = isLegacyArray ? null : depthData.safeV;
   const aspectW = isLegacyArray ? 0.86 : depthData.aspectW;
   const aspectH = isLegacyArray ? 0.96 : depthData.aspectH;
 
   const maxRelief = profile.reliefScale * reliefStrength;
+  const activeVerts = buildActiveVertexMap(mask, w, h);
   const mesh = { positions: [], uvs: [] };
-  const grid = { depth, mask, w, h, aspectW, aspectH };
+  const grid = { depth, mask, activeVerts, safeU, safeV, w, h, aspectW, aspectH };
   const indices = [];
 
   pushSilhouetteFaceVertices(mesh, grid, {
@@ -241,18 +458,25 @@ export function buildSculptedSolid(depthData, reliefStrength, profile) {
   });
 
   const backOffset = w * h;
+  const ringsCount = profile.flankRings || 4;
   pushCulledSilhouetteTriangles(indices, grid, { offset: 0, flip: false });
+  const pureFrontCount = indices.length;
+  pushWatertightFlankStitchTriangles(mesh, indices, grid, backOffset, ringsCount);
   const frontIndexCount = indices.length;
   pushCulledSilhouetteTriangles(indices, grid, {
     offset: backOffset,
     flip: true
   });
 
+  const IndexArray =
+    mesh.positions.length / 3 > 65535 ? Uint32Array : Uint16Array;
+
   return {
     positions: new Float32Array(mesh.positions),
     normals: computeVertexNormals(mesh.positions, indices),
     uvs: new Float32Array(mesh.uvs),
-    indices: new Uint16Array(indices),
+    indices: new IndexArray(indices),
+    pureFrontCount,
     frontIndexCount
   };
 }
@@ -302,9 +526,7 @@ function updateMotionState(st, props) {
     st.velX *= 0.93;
     return;
   }
-  if (!autoRotate) {
-    return;
-  }
+  if (!autoRotate) return;
   const pace = speed || 1;
   st.time += 0.016 * pace;
   if (spinMode === '360') {
@@ -341,40 +563,27 @@ function bindMeshAttributes(gl, locs, buffers) {
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.idxBuf);
 }
 
-function syncCanvasSize(canvas, maxDpr) {
+function syncCanvasResolution(gl, canvas, maxDpr) {
   const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-  const cw = Math.max(1, Math.floor(canvas.clientWidth * dpr));
-  const ch = Math.max(1, Math.floor(canvas.clientHeight * dpr));
-  if (canvas.width !== cw || canvas.height !== ch) {
-    canvas.width = cw;
-    canvas.height = ch;
+  const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+  const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+    gl.viewport(0, 0, w, h);
   }
-  return { cw, ch };
-}
-
-function applyFrameTextures(gl, locs, texCtx) {
-  const { idxA, idxB, blend } = selectBlendTextures(texCtx.textures, texCtx.yaw);
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, texCtx.textures[idxA]);
-  gl.uniform1i(locs.uTexA, 0);
-  gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D, texCtx.textures[idxB]);
-  gl.uniform1i(locs.uTexB, 1);
-  gl.uniform1f(locs.uBlend, blend);
+  return w / h;
 }
 
 export function drawSculptedFrame(ctx) {
-  const { gl, canvas, prog, locs, buffers, textures, st, props } = ctx;
-  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-    return;
-  }
+  const { gl, canvas, prog, locs, buffers, textures, totalIndices, st, props } =
+    ctx;
   const profile = QUALITY_PROFILES[props.quality] || QUALITY_PROFILES.standard;
-  const { cw, ch } = syncCanvasSize(canvas, profile.maxDpr);
-  updateMotionState(st, props);
-  // Subtle organic levitation (floating motion in open space)
-  const floatY = Math.sin(st.time * 1.15) * 0.032;
+  const aspect = syncCanvasResolution(gl, canvas, profile.maxDpr);
 
-  gl.viewport(0, 0, cw, ch);
+  updateMotionState(st, props);
+  const floatY = Math.sin(st.time * 1.4) * 0.018;
+
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
@@ -384,35 +593,37 @@ export function drawSculptedFrame(ctx) {
 
   const proj = mat4Perspective({
     fovRad: (FOV_DEGREES * Math.PI) / 180,
-    aspect: cw / ch,
+    aspect,
     near: NEAR_CLIP,
     far: FAR_CLIP
   });
   const { mv, normMat } = buildModelView(st.yaw, st.pitch, props.zoom, floatY);
-  gl.uniformMatrix4fv(locs.uMvp, false, mat4Multiply(proj, mv));
+  const mvp = mat4Multiply(proj, mv);
+
+  gl.uniformMatrix4fv(locs.uMvp, false, mvp);
   gl.uniformMatrix3fv(locs.uNormMat, false, normMat);
-  gl.uniform1f(locs.uLightPreset, Number(props.lightPreset || 0));
+  gl.uniform1f(locs.uLightPreset, props.lightPreset || 0);
   gl.uniform1f(locs.uQuality, props.quality === 'hd' ? 1.0 : 0.0);
   gl.uniform1f(locs.uTime, st.time);
-  applyFrameTextures(gl, locs, { textures, yaw: st.yaw });
-  bindMeshAttributes(gl, locs, buffers);
 
-  gl.enable(gl.CULL_FACE);
-  gl.cullFace(gl.FRONT);
-  gl.drawElements(gl.TRIANGLES, ctx.totalIndices, gl.UNSIGNED_SHORT, 0);
-  gl.cullFace(gl.BACK);
-  gl.drawElements(gl.TRIANGLES, ctx.totalIndices, gl.UNSIGNED_SHORT, 0);
-  gl.disable(gl.CULL_FACE);
+  const { idxA, idxB, blend } = selectBlendTextures(textures, st.yaw);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, textures[idxA]);
+  gl.uniform1i(locs.uTexA, 0);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, textures[idxB]);
+  gl.uniform1i(locs.uTexB, 1);
+  gl.uniform1f(locs.uBlend, blend);
+
+  bindMeshAttributes(gl, locs, buffers);
+  gl.drawElements(gl.TRIANGLES, totalIndices, gl.UNSIGNED_SHORT, 0);
 }
 
-export function cleanupWebGLResources(ctx) {
-  const { gl, prog, buffers, textures } = ctx;
-  textures.forEach((tex) => gl.deleteTexture(tex));
+export function cleanupWebGLResources({ gl, prog, buffers, textures }) {
+  if (!gl) return;
+  (textures || []).forEach((t) => t && gl.deleteTexture(t));
   if (buffers) {
-    gl.deleteBuffer(buffers.posBuf);
-    gl.deleteBuffer(buffers.normBuf);
-    gl.deleteBuffer(buffers.uvBuf);
-    gl.deleteBuffer(buffers.idxBuf);
+    Object.values(buffers).forEach((b) => b && gl.deleteBuffer(b));
   }
-  gl.deleteProgram(prog);
+  if (prog) gl.deleteProgram(prog);
 }

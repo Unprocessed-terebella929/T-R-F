@@ -13,7 +13,7 @@ const ROUTE_META = {
   boutique: {
     path: '/boutique',
     title:
-      'Ta référence.com — Bijouterie, Horlogerie, Maroquinerie & Textiles à Kinshasa',
+      'Ta référence — Bijouterie, Horlogerie, Maroquinerie & Textiles à Kinshasa',
     description: [
       'Maison de sélection à Kinshasa (RDC) : pièces choisies en bijouterie,',
       'horlogerie, maroquinerie et textiles. Paiement M-Pesa, Orange Money,',
@@ -22,16 +22,16 @@ const ROUTE_META = {
   },
   bijouterie: {
     path: '/maison/bijouterie',
-    title: 'Bijouterie à Kinshasa — Maison de sélection | Ta référence.com',
+    title: 'Bijouterie à Kinshasa — Maison de sélection | Ta référence',
     description: [
       'Découvrez notre sélection de bijouterie à Kinshasa (RDC) sur',
-      'Ta référence.com. Pièces choisies, examen studio 3D et paiement sécurisé',
+      'Ta référence. Pièces choisies, examen studio 3D et paiement sécurisé',
       'Mobile Money ou à la livraison.'
     ].join(' ')
   },
   horlogerie: {
     path: '/maison/horlogerie',
-    title: 'Horlogerie & Montres à Kinshasa — Ta référence.com',
+    title: 'Horlogerie & Montres à Kinshasa — Ta référence',
     description: [
       'Montres et garde-temps sélectionnés à Kinshasa (RDC). Examinez chaque',
       'détail en Studio 3D et réglez par M-Pesa, Orange Money, Airtel Money',
@@ -40,7 +40,7 @@ const ROUTE_META = {
   },
   maroquinerie: {
     path: '/maison/maroquinerie',
-    title: 'Maroquinerie de prestige à Kinshasa — Ta référence.com',
+    title: 'Maroquinerie de prestige à Kinshasa — Ta référence',
     description: [
       'Sacs, portefeuilles et accessoires de maroquinerie choisis à Kinshasa',
       '(RDC). Livraison suivie en 4 sphères et paiement Mobile Money RDC.'
@@ -48,36 +48,41 @@ const ROUTE_META = {
   },
   textiles: {
     path: '/maison/textiles',
-    title: 'Textiles & Essentiels choisis à Kinshasa — Ta référence.com',
+    title: 'Textiles & Essentiels choisis à Kinshasa — Ta référence',
     description: [
       'Pièces textiles sélectionnées avec exigence à Kinshasa (RDC) sur',
-      'Ta référence.com. L’essentiel, bien choisi, livré chez vous.'
+      'Ta référence. L’essentiel, bien choisi, livré chez vous.'
     ].join(' ')
   },
   studio: {
     path: '/studio',
-    title: 'Studio d’examen 3D — Ta référence.com Kinshasa',
+    title: '3D Room (La Chambre 3D) — Ta référence Kinshasa',
     description: [
-      'Examinez chaque pièce de Ta référence.com sous tous les angles :',
-      'rotation 90°, zoom haute précision et vue orbite 3D avant de commander.'
+      'Entrez dans la 3D Room de Ta référence : examinez chaque pièce sous',
+      'toutes ses faces en 3D intégrale 360° avec descriptifs et prix à côté.'
     ].join(' ')
   },
   suivi: {
     path: '/suivi',
-    title: 'Suivi de commande en 4 sphères — Ta référence.com',
+    title: 'Suivi de produit en temps réel — Ta référence',
     description: [
-      'Suivez l’acheminement de votre commande à Kinshasa en 4 sphères claires :',
-      'commande reçue, préparation atelier, en acheminement, livrée & signée.'
+      'Suivez votre produit en temps réel à Kinshasa grâce aux 2 feux de contrôle :',
+      'départ de l’entrepôt et arrivée à destination.'
     ].join(' ')
   },
   signatures: {
     path: '/signatures',
-    title: 'Livre de Signatures & Avis clients — Ta référence.com',
+    title: 'Signatures, Dédicaces & Interpellations — Ta référence',
     description: [
-      'Découvrez les appréciations et signatures authentiques des clients de',
-      'Ta référence.com à Kinshasa, et apposez votre propre marque dans le',
-      'registre.'
+      'Laissez votre dédicace, signature ou interpellation sur les pièces de',
+      'Ta référence à Kinshasa.'
     ].join(' ')
+  },
+  confidentialite: {
+    path: '/confidentialite',
+    title: 'Politique de Confidentialité & Mentions Légales — Ta référence',
+    description:
+      'Politique de confidentialité, protection des données personnelles et mentions légales de Ta référence à Kinshasa (RDC).'
   }
 };
 
@@ -96,6 +101,9 @@ export function parseLocationRoute(pathname = '/', search = '') {
   }
   if (cleanPath === '/signatures') {
     return { tab: 'signatures', maison: 'tous', query: '' };
+  }
+  if (cleanPath === '/confidentialite') {
+    return { tab: 'confidentialite', maison: 'tous', query: '' };
   }
   if (cleanPath.startsWith('/maison/')) {
     const id = cleanPath.replace('/maison/', '').trim();
@@ -117,6 +125,9 @@ export function buildRoutePath(tab, maison = 'tous') {
   }
   if (tab === 'signatures') {
     return '/signatures';
+  }
+  if (tab === 'confidentialite') {
+    return '/confidentialite';
   }
   if (maison && maison !== 'tous' && MAISON_IDS.has(maison)) {
     return `/maison/${maison}`;
@@ -168,7 +179,7 @@ function syncBreadcrumbJsonLd(canonicalUrl, routeTitle, isRoot) {
     {
       '@type': 'ListItem',
       position: 1,
-      name: 'Accueil — Ta référence.com',
+      name: 'Accueil — Ta référence',
       item: `${SITE_URL}/`
     }
   ];
@@ -267,10 +278,10 @@ function buildProductListItem(item, idx) {
     sku: item.id || `TRF-${idx + 1}`,
     description:
       item.description ||
-      `${item.title} — Maison ${item.category || 'Sélection'}, Ta référence.com Kinshasa.`,
+      `${item.title} — Maison ${item.category || 'Sélection'}, Ta référence Kinshasa.`,
     category: item.category || 'Sélection',
     image: hasPublicImg ? item.image : `${SITE_URL}/og-tareference-square.png`,
-    brand: { '@type': 'Brand', name: 'Ta référence.com' },
+    brand: { '@type': 'Brand', name: 'Ta référence' },
     url: productUrl
   };
   if (Number(item.price) > 0) {
@@ -317,7 +328,7 @@ export function syncCatalogJsonLd(products) {
   writeCatalogLdScript(scriptId, existing, {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    name: 'Catalogue Ta référence.com — Kinshasa',
+    name: 'Catalogue Ta référence — Kinshasa',
     numberOfItems: itemListElement.length,
     itemListElement
   });

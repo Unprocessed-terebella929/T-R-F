@@ -1,21 +1,23 @@
 export const QUALITY_PROFILES = {
   standard: {
-    gridX: 46,
-    gridY: 56,
-    maxTexSize: 512,
-    maxDpr: 1.5,
-    reliefScale: 0.22,
-    triangles: 5152,
-    label: 'Standard · Flottant Sans Cadre'
+    gridX: 68,
+    gridY: 84,
+    maxTexSize: 1024,
+    maxDpr: 1.75,
+    reliefScale: 0.42,
+    flankRings: 4,
+    triangles: 14200,
+    label: '3D Room Volumétrique 360°'
   },
   hd: {
-    gridX: 88,
-    gridY: 108,
+    gridX: 96,
+    gridY: 118,
     maxTexSize: 1536,
     maxDpr: 2,
-    reliefScale: 0.32,
-    triangles: 19008,
-    label: 'HD Atelier · Détourage 4K PBR'
+    reliefScale: 0.48,
+    flankRings: 5,
+    triangles: 28400,
+    label: '3D Room Intégrale 360° HD'
   }
 };
 

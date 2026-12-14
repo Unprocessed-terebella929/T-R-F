@@ -1,265 +1,45 @@
 import { useEffect, useState } from 'react';
 import { Real3DViewer } from './Real3DViewer.jsx';
 
-const SHELL_CLS = [
+const ROOM_SHELL_CLS = [
   'relative w-full rounded-3xl',
-  'bg-[#FAF7F0]/78 border border-[#4E4634]/12',
-  'px-4 sm:px-8 lg:px-10 py-5 sm:py-7',
-  'overflow-hidden transition-all duration-500'
+  'bg-gradient-to-br from-[#FAF7F0] via-[#F5EFE3] to-[#EAE2D2]/85',
+  'border border-[#4E4634]/16 shadow-sm',
+  'p-4 sm:p-6 lg:p-8 overflow-hidden transition-all duration-500'
 ].join(' ');
 
-function isLightSwatch(hex = '#EAE2D2') {
-  const clean = String(hex).replace('#', '');
-  if (clean.length !== 6) return false;
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  return r * 0.299 + g * 0.587 + b * 0.114 > 170;
-}
+const ANGLE_PRESETS = [
+  { id: 'front', label: 'Face 0°', deg: 0, pitch: 3 },
+  { id: 'quarter', label: '3/4 · 45°', deg: 45, pitch: 6 },
+  { id: 'right', label: 'Côté 90°', deg: 90, pitch: 4 },
+  { id: 'back', label: 'Dos 180°', deg: 180, pitch: 3 },
+  { id: 'left', label: 'Côté 270°', deg: 270, pitch: 4 },
+  { id: 'top', label: 'Relief Haut', deg: 32, pitch: 28 }
+];
 
-function AtelierSeal({ darkInk }) {
-  const stroke = darkInk ? '#1C1914' : '#FAF7F0';
+const ROOM_AMBIANCES = [
+  { id: 0, label: 'Atelier Ivoire' },
+  { id: 1, label: 'Ambre Doré' },
+  { id: 2, label: 'Galerie Pure' }
+];
+
+const MAISON_LABELS = {
+  bijouterie: 'Maison Bijouterie',
+  horlogerie: 'Maison Horlogerie',
+  maroquinerie: 'Maison Maroquinerie',
+  textiles: 'Maison Textiles'
+};
+
+function ArchitecturalRoomBackdrop() {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      className="w-5 h-5 mx-auto opacity-85"
-      fill="none"
+    <div
       aria-hidden="true"
+      className="pointer-events-none absolute inset-0 overflow-hidden"
     >
-      <circle cx="12" cy="12" r="8.5" stroke={stroke} strokeWidth="1.5" />
-      <circle cx="12" cy="12" r="2.5" fill={stroke} />
-    </svg>
-  );
-}
-
-function HangingColorTags({ variants, activeIdx, onSelect }) {
-  const valid = Array.isArray(variants)
-    ? variants.filter((v) => v && (v.colorName || v.colorHex))
-    : [];
-  if (valid.length <= 1) {
-    return null;
-  }
-  return (
-    <div
-      aria-label="Teintes"
-      className="flex items-start gap-2.5 sm:gap-3.5 select-none"
-    >
-      {valid.map((variant, idx) => {
-        const active = idx === activeIdx;
-        const hex = variant.colorHex || '#4E4634';
-        const light = isLightSwatch(hex);
-        const ringCls = active
-          ? 'ring-2 ring-[#4E4634] ring-offset-2 ring-offset-[#FAF7F0] -translate-y-0.5'
-          : 'opacity-80 hover:opacity-100 hover:-translate-y-0.5';
-
-        return (
-          <button
-            key={variant.id || idx}
-            type="button"
-            onClick={() => onSelect(idx)}
-            className="group flex flex-col items-center focus:outline-none"
-          >
-            <span
-              className="block w-[1.5px] h-6 sm:h-9 bg-[#4E4634]/35 group-hover:bg-[#1C1914]/65 transition-colors"
-              aria-hidden="true"
-            />
-            <span
-              style={{ backgroundColor: hex }}
-              className={`relative w-10 h-[62px] sm:w-11 sm:h-[68px] rounded-[5px] shadow-xs border border-black/12 flex flex-col items-center justify-between py-2 transition-all duration-300 ${ringCls}`}
-            >
-              <span
-                className="w-1.5 h-1.5 rounded-full bg-[#FAF7F0] border border-black/20"
-                aria-hidden="true"
-              />
-              <AtelierSeal darkInk={light} />
-              <span className="h-1" aria-hidden="true" />
-            </span>
-            {variant.colorName && (
-              <span
-                className={`mt-1.5 text-[9px] tracking-[0.14em] uppercase font-bold ${
-                  active ? 'text-[#1C1914]' : 'text-[#665E4E]'
-                }`}
-              >
-                {variant.colorName}
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function RailItemColumn({ piece, index, blurred, onFocusPiece }) {
-  const [hovered, setHovered] = useState(false);
-  const priceLabel = piece.price > 0 ? `${piece.price} $` : '';
-
-  return (
-    <div
-      onMouseEnter={() => !blurred && setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      className="group flex flex-col justify-between min-w-0"
-    >
-      <button
-        type="button"
-        disabled={blurred}
-        onClick={() => onFocusPiece(piece)}
-        aria-label={piece.title}
-        className="relative w-full block focus:outline-none bg-transparent border-0 p-0 text-left"
-      >
-        <Real3DViewer
-          image={piece.variants?.[0]?.image || piece.image}
-          angles3D={piece.angles3D}
-          mode="rail"
-          hovered={hovered && !blurred}
-          restYawDeg={-24}
-          phaseOffset={index * 0.9}
-          zoom={1.0}
-          relief={piece.studio3d?.relief || 0.65}
-          quality="hd"
-          autoCutout={true}
-          interactiveOrbit={false}
-          showShadow={!blurred}
-          showCaption={false}
-          heightClass="h-[250px] sm:h-[300px] lg:h-[345px]"
-        />
-      </button>
-
-      {!blurred && (
-        <button
-          type="button"
-          onClick={() => onFocusPiece(piece)}
-          className="mt-2 text-left space-y-0.5 focus:outline-none"
-        >
-          <span className="block text-[9.5px] font-bold tracking-[0.16em] text-[#8C7448]">
-            {piece.code}
-          </span>
-          <span className="block font-display text-base text-[#1C1914] truncate">
-            {piece.title}
-          </span>
-          {(piece.subtitle || priceLabel) && (
-            <span className="block text-[9.5px] uppercase tracking-[0.14em] text-[#665E4E] truncate">
-              {[piece.subtitle, priceLabel].filter(Boolean).join(' · ')}
-            </span>
-          )}
-        </button>
-      )}
-    </div>
-  );
-}
-
-function FocusInspectionOverlay({ piece, onAddToCart }) {
-  const variants = Array.isArray(piece.variants) ? piece.variants : [];
-  const [colorIdx, setColorIdx] = useState(0);
-  const [side, setSide] = useState('front');
-
-  useEffect(() => {
-    setColorIdx(0);
-    setSide('front');
-  }, [piece.id]);
-
-  const currentVar = variants[colorIdx] || variants[0] || null;
-  const activeImage = currentVar?.image || piece.image;
-  const activeColorName = currentVar?.colorName || piece.colorName || '';
-  const canOrder = !piece.isCustomImport && Boolean(onAddToCart);
-
-  const handleOrder = () => {
-    if (!canOrder) return;
-    const cartTitle = activeColorName
-      ? `${piece.title} · ${activeColorName}`
-      : piece.title;
-    onAddToCart({ ...piece, image: activeImage, title: cartTitle });
-  };
-
-  return (
-    <div
-      className="relative z-20 flex flex-col items-center justify-center pt-2 pb-1 animate-rise"
-      role="region"
-      aria-label={piece.title}
-    >
-      <div className="relative w-full max-w-3xl mx-auto flex items-center justify-center">
-        <div className="w-full max-w-[340px] sm:max-w-[430px] lg:max-w-[475px] mx-auto">
-          <Real3DViewer
-            image={activeImage}
-            backImage={currentVar?.backImage || ''}
-            angles3D={piece.angles3D}
-            mode="focus"
-            side={side}
-            autoRotate={false}
-            zoom={1.03}
-            relief={piece.studio3d?.relief ?? 0.68}
-            quality="hd"
-            lightPreset={0}
-            autoCutout={true}
-            interactiveOrbit={true}
-            showShadow={true}
-            showCaption={false}
-            heightClass="h-[340px] sm:h-[425px] lg:h-[470px]"
-          />
-        </div>
-
-        <div className="absolute right-1 sm:right-6 md:right-10 top-1 sm:top-2 z-30">
-          <HangingColorTags
-            variants={variants}
-            activeIdx={colorIdx}
-            onSelect={setColorIdx}
-          />
-        </div>
-      </div>
-
-      <div className="mt-2 flex flex-col items-center text-center space-y-2.5">
-        <div className="space-y-0.5">
-          <h2 className="font-display text-2xl sm:text-3xl text-[#1C1914]">
-            {piece.title}
-          </h2>
-          {activeColorName && (
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#665E4E]">
-              {activeColorName}
-            </p>
-          )}
-        </div>
-
-        <div
-          role="group"
-          aria-label="Face ou Dos"
-          className="inline-flex items-center p-0.5 rounded-full bg-[#EAE2D2] border border-[#4E4634]/15"
-        >
-          <button
-            type="button"
-            onClick={() => setSide('front')}
-            className={`px-4 py-1 rounded-full text-xs font-medium transition-all ${
-              side === 'front'
-                ? 'bg-[#1C1914] text-[#FAF7F0]'
-                : 'text-[#665E4E] hover:text-[#1C1914]'
-            }`}
-          >
-            Face
-          </button>
-          <button
-            type="button"
-            onClick={() => setSide('back')}
-            className={`px-4 py-1 rounded-full text-xs font-medium transition-all ${
-              side === 'back'
-                ? 'bg-[#1C1914] text-[#FAF7F0]'
-                : 'text-[#665E4E] hover:text-[#1C1914]'
-            }`}
-          >
-            Dos
-          </button>
-        </div>
-
-        {canOrder && (
-          <button
-            type="button"
-            onClick={handleOrder}
-            className="px-6 py-2.5 rounded-full text-xs font-medium btn-limewood"
-          >
-            {piece.price > 0
-              ? `Commander · ${piece.price} $`
-              : 'Ajouter au panier'}
-          </button>
-        )}
-      </div>
+      <div className="absolute inset-x-8 top-6 h-px bg-gradient-to-r from-transparent via-[#4E4634]/18 to-transparent" />
+      <div className="absolute inset-x-12 bottom-10 h-px bg-gradient-to-r from-transparent via-[#8C7448]/24 to-transparent" />
+      <div className="absolute left-6 inset-y-8 w-px bg-gradient-to-b from-transparent via-[#4E4634]/12 to-transparent" />
+      <div className="absolute right-6 inset-y-8 w-px bg-gradient-to-b from-transparent via-[#4E4634]/12 to-transparent" />
     </div>
   );
 }
@@ -267,142 +47,312 @@ function FocusInspectionOverlay({ piece, onAddToCart }) {
 export function ShowroomRailStage({
   pieces,
   initialFocusedId = '',
+  isHalted = false,
   toolbarSlot = null,
   emptySlot = null,
   onSelectPiece,
   onAddToCart
 }) {
   const safePieces = Array.isArray(pieces) ? pieces : [];
-  const [pageStart, setPageStart] = useState(0);
-  const [focusedId, setFocusedId] = useState(
-    initialFocusedId || (safePieces.length === 1 ? safePieces[0].id : '')
+  const [selectedId, setSelectedId] = useState(
+    initialFocusedId || safePieces[0]?.id || ''
   );
+  const [colorIdx, setColorIdx] = useState(0);
+  const [anglePreset, setAnglePreset] = useState(ANGLE_PRESETS[0]);
+  const [autoSpin, setAutoSpin] = useState(false);
+  const [lightPreset, setLightPreset] = useState(0);
 
   useEffect(() => {
-    if (initialFocusedId) {
-      setFocusedId(initialFocusedId);
-    } else if (safePieces.length === 1) {
-      setFocusedId(safePieces[0].id);
+    if (
+      initialFocusedId &&
+      safePieces.some((p) => p.id === initialFocusedId)
+    ) {
+      setSelectedId(initialFocusedId);
+    } else if (
+      safePieces.length > 0 &&
+      !safePieces.some((p) => p.id === selectedId)
+    ) {
+      setSelectedId(safePieces[0].id);
     }
   }, [initialFocusedId, safePieces.length]);
 
-  useEffect(() => {
-    if (!focusedId || safePieces.length <= 1) return undefined;
-    const onKey = (e) => {
-      if (e.key === 'Escape') setFocusedId('');
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [focusedId, safePieces.length]);
+  const activePiece =
+    safePieces.find((p) => p.id === selectedId) || safePieces[0] || null;
 
-  if (safePieces.length === 0) {
+  useEffect(() => {
+    setColorIdx(0);
+  }, [activePiece?.id]);
+
+  if (!activePiece) {
     return (
-      <div className={SHELL_CLS}>
-        <div className="flex items-center justify-end">{toolbarSlot}</div>
+      <div className={ROOM_SHELL_CLS}>
+        {toolbarSlot && (
+          <div className="flex items-center justify-end pb-2">{toolbarSlot}</div>
+        )}
         {emptySlot}
       </div>
     );
   }
 
-  const visibleCount = 4;
-  const maxStart = Math.max(0, safePieces.length - visibleCount);
-  const clampedStart = Math.min(pageStart, maxStart);
-  const visiblePieces = safePieces.slice(
-    clampedStart,
-    clampedStart + visibleCount
-  );
+  const variants = Array.isArray(activePiece.variants)
+    ? activePiece.variants
+    : [];
+  const currentVar = variants[colorIdx] || variants[0] || null;
+  const activeImage = currentVar?.image || activePiece.image;
+  const activeColorName = currentVar?.colorName || activePiece.colorName || '';
+  const maisonLabel =
+    MAISON_LABELS[activePiece.category] || 'Sélection Ta référence';
+  const priceNum = Number(activePiece.price || 0);
+  const priceFormatted = priceNum > 0 ? `${priceNum} $` : 'Sur demande';
+  const descriptionText = String(activePiece.description || '').trim();
+  const canOrder =
+    !activePiece.isCustomImport && Boolean(onAddToCart) && !isHalted;
 
-  const focusedPiece =
-    safePieces.find((p) => p.id === focusedId) ||
-    (safePieces.length === 1 ? safePieces[0] : null);
-  const canReturnToRail = Boolean(focusedPiece && safePieces.length > 1);
+  const handleOrder = () => {
+    if (!canOrder) return;
+    const cartTitle = activeColorName
+      ? `${activePiece.title} · ${activeColorName}`
+      : activePiece.title;
+    onAddToCart({ ...activePiece, image: activeImage, title: cartTitle });
+  };
 
   return (
-    <div className={SHELL_CLS}>
-      <div className="flex items-center justify-between gap-3 pb-3">
-        <div className="flex items-center gap-2">{toolbarSlot}</div>
-        {canReturnToRail && (
-          <button
-            type="button"
-            onClick={() => setFocusedId('')}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium btn-vintage-ghost"
-          >
-            <span>Galerie ({safePieces.length})</span>
-            <span aria-hidden="true">×</span>
-          </button>
-        )}
+    <div className={ROOM_SHELL_CLS}>
+      <ArchitecturalRoomBackdrop />
+
+      {/* En-tête discret de la Chambre 3D */}
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#4E4634]/12">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-block w-2 h-2 rounded-full bg-[#8C7448]" />
+          <h1 className="font-display text-lg sm:text-xl tracking-wide text-[#1C1914]">
+            3D Room · La Chambre 3D
+          </h1>
+          <span className="hidden sm:inline text-[11px] text-[#665E4E]">
+            — Inspection volumétrique intégrale 360°
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {ROOM_AMBIANCES.map((amb) => (
+            <button
+              key={amb.id}
+              type="button"
+              onClick={() => setLightPreset(amb.id)}
+              className={`px-2.5 py-1 rounded-full text-[10.5px] font-medium transition-colors ${
+                lightPreset === amb.id
+                  ? 'bg-[#4E4634] text-[#FAF7F0]'
+                  : 'bg-[#FAF7F0]/80 text-[#665E4E] border border-[#4E4634]/15 hover:text-[#1C1914]'
+              }`}
+            >
+              {amb.label}
+            </button>
+          ))}
+          {toolbarSlot}
+        </div>
       </div>
 
-      <div className="relative">
-        {safePieces.length > 1 && (
-          <div
-            onClick={() => canReturnToRail && setFocusedId('')}
-            className={`transition-all duration-500 ease-out ${
-              focusedPiece
-                ? 'pointer-events-auto cursor-pointer blur-[8px] opacity-22 scale-[0.97] select-none absolute inset-x-0 top-4 z-10'
-                : 'relative z-10 opacity-100 blur-0 scale-100'
-            }`}
-            aria-hidden={Boolean(focusedPiece)}
-          >
-            {/* Ligne de suspension fine intégrée aux teintes Tilleul/Ébène du site */}
-            <div
-              className="hidden lg:flex pointer-events-none absolute inset-x-6 top-[18px] z-0 items-center"
-              aria-hidden="true"
-            >
-              <span className="w-px h-3 bg-[#4E4634]/55 block shrink-0" />
-              <span className="h-px w-full bg-[#4E4634]/45 block" />
-              <span className="w-px h-3 bg-[#4E4634]/55 block shrink-0" />
+      {/* Symbiose Scène 3D (gauche) + Descriptif & Prix à côté (droite) */}
+      <div className="relative z-10 mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-center">
+        {/* CHAMBRE 3D — Scène volumétrique toutes faces */}
+        <div className="lg:col-span-7 flex flex-col items-center">
+          <div className="relative w-full rounded-2xl bg-[#FAF7F0]/65 border border-[#4E4634]/12 px-2 sm:px-4 py-3">
+            <div className="flex items-center justify-between px-2 text-[10px] uppercase tracking-[0.16em] text-[#665E4E]">
+              <span>Glisser pour pivoter sur 360° (tous côtés)</span>
+              <span>Pièce N° {activePiece.code || '01'}</span>
             </div>
 
-            {!focusedPiece && safePieces.length > visibleCount && (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPageStart((s) => (s > 0 ? s - 1 : maxStart))
-                  }
-                  aria-label="Précédent"
-                  className="hidden sm:flex absolute -left-3 top-[42%] z-20 w-8 h-8 rounded-full btn-vintage-ghost items-center justify-center text-xs"
-                >
-                  ←
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPageStart((s) => (s < maxStart ? s + 1 : 0))
-                  }
-                  aria-label="Suivant"
-                  className="hidden sm:flex absolute -right-3 top-[42%] z-20 w-8 h-8 rounded-full btn-vintage-ghost items-center justify-center text-xs"
-                >
-                  →
-                </button>
-              </>
-            )}
+            <Real3DViewer
+              image={activeImage}
+              backImage={currentVar?.backImage || ''}
+              angles3D={activePiece.angles3D}
+              mode="focus"
+              angleTargetDeg={anglePreset.deg}
+              pitchTargetDeg={anglePreset.pitch}
+              spinMode="360"
+              autoRotate={autoSpin}
+              zoom={1.04}
+              relief={activePiece.studio3d?.relief ?? 0.9}
+              quality="hd"
+              lightPreset={lightPreset}
+              autoCutout={true}
+              interactiveOrbit={true}
+              showShadow={true}
+              showCaption={true}
+              heightClass="h-[310px] sm:h-[395px] lg:h-[435px]"
+            />
 
-            <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 px-1 sm:px-5">
-              {visiblePieces.map((piece, idx) => (
-                <RailItemColumn
-                  key={piece.id}
-                  piece={piece}
-                  index={clampedStart + idx}
-                  blurred={Boolean(focusedPiece)}
-                  onFocusPiece={(p) => {
-                    setFocusedId(p.id);
-                    onSelectPiece?.(p);
-                  }}
-                />
-              ))}
+            {/* Contrôles d'angles toutes faces + rotation 360° */}
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
+              {ANGLE_PRESETS.map((preset) => {
+                const isSelected =
+                  !autoSpin && anglePreset.id === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      setAutoSpin(false);
+                      setAnglePreset(preset);
+                    }}
+                    className={`px-2.5 py-1 min-h-[30px] rounded-full text-[11px] font-medium transition-colors ${
+                      isSelected
+                        ? 'bg-[#1C1914] text-[#FAF7F0]'
+                        : 'bg-[#EAE2D2]/85 text-[#4E4634] hover:bg-[#EAE2D2]'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setAutoSpin((v) => !v)}
+                className={`px-3 py-1 min-h-[30px] rounded-full text-[11px] font-semibold transition-colors ${
+                  autoSpin
+                    ? 'bg-[#8C7448] text-[#FAF7F0]'
+                    : 'bg-[#FAF7F0] text-[#4E4634] border border-[#4E4634]/20'
+                }`}
+              >
+                {autoSpin ? '⟳ 360° Actif' : '⟳ Tourner 360°'}
+              </button>
             </div>
           </div>
-        )}
+        </div>
 
-        {focusedPiece && (
-          <FocusInspectionOverlay
-            piece={focusedPiece}
-            onAddToCart={onAddToCart}
-          />
-        )}
+        {/* FICHE SYMBIOTIQUE À CÔTÉ — Descriptif complet, Teintes & Prix */}
+        <aside
+          aria-label={`Fiche descriptive et prix — ${activePiece.title}`}
+          className="lg:col-span-5 archival-card rounded-2xl p-5 sm:p-6 space-y-4"
+        >
+          <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#8C7448]">
+            <span>{maisonLabel}</span>
+            <span>Volume 3D Intégral</span>
+          </div>
+
+          <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-[#4E4634]/12 pb-3.5">
+            <h2 className="font-display text-2xl sm:text-3xl text-[#1C1914] leading-tight">
+              {activePiece.title}
+            </h2>
+            <div className="px-3.5 py-1 rounded-full bg-[#EAE2D2] border border-[#4E4634]/18">
+              <span className="font-display text-xl sm:text-2xl text-[#1C1914]">
+                {priceFormatted}
+              </span>
+            </div>
+          </div>
+
+          {/* Descriptif de la pièce */}
+          <div className="space-y-1.5">
+            <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#665E4E]">
+              Descriptif de la pièce
+            </span>
+            <p className="text-xs sm:text-[13px] text-[#1C1914]/90 leading-relaxed whitespace-pre-line">
+              {descriptionText ||
+                'Pièce sélectionnée et modélisée en volume 3D complet dans la Chambre 3D Ta référence. Faites pivoter le modèle pour inspecter sa face, ses flancs, son relief et son dos avant commande.'}
+            </p>
+          </div>
+
+          {/* Sélecteur de teintes synchronisé avec la Chambre 3D */}
+          {variants.length > 1 && (
+            <div className="space-y-2 pt-1">
+              <span className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#665E4E]">
+                Teintes disponibles{' '}
+                {activeColorName ? `· ${activeColorName}` : ''}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {variants.map((v, idx) => {
+                  const active = idx === colorIdx;
+                  return (
+                    <button
+                      key={v.id || idx}
+                      type="button"
+                      onClick={() => setColorIdx(idx)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] border transition-all ${
+                        active
+                          ? 'border-[#1C1914] bg-[#EAE2D2] font-semibold text-[#1C1914]'
+                          : 'border-[#4E4634]/20 bg-[#FAF7F0] text-[#665E4E] hover:text-[#1C1914]'
+                      }`}
+                    >
+                      <span
+                        style={{ backgroundColor: v.colorHex || '#C2B088' }}
+                        className="w-3 h-3 rounded-full border border-black/15"
+                      />
+                      <span>{v.colorName || `Teinte ${idx + 1}`}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Action d'acquisition directe */}
+          <div className="pt-2 space-y-2">
+            {onAddToCart && !activePiece.isCustomImport && (
+              <button
+                type="button"
+                disabled={!canOrder}
+                onClick={handleOrder}
+                className="w-full py-3 min-h-[44px] rounded-full text-xs font-semibold btn-limewood disabled:opacity-50"
+              >
+                {isHalted
+                  ? 'Commandes momentanément en pause'
+                  : priceNum > 0
+                    ? `Commander cette pièce · ${priceNum} $`
+                    : 'Ajouter à ma sélection'}
+              </button>
+            )}
+            <p className="text-[10.5px] text-[#665E4E] text-center">
+              Paiement sécurisé Mobile Money RDC ou à la livraison · Suivi en
+              temps réel à 2 feux.
+            </p>
+          </div>
+        </aside>
       </div>
+
+      {/* Galerie rapide des pièces de la 3D Room */}
+      {safePieces.length > 1 && (
+        <div className="relative z-10 mt-6 pt-4 border-t border-[#4E4634]/12 space-y-2.5">
+          <div className="flex items-center justify-between text-[10.5px] uppercase tracking-[0.16em] text-[#665E4E]">
+            <span>Catalogue de la Chambre 3D ({safePieces.length} pièces)</span>
+            <span>Cliquer pour placer au centre</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+            {safePieces.map((piece) => {
+              const isCurrent = piece.id === activePiece.id;
+              const thumb = piece.variants?.[0]?.image || piece.image;
+              return (
+                <button
+                  key={piece.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedId(piece.id);
+                    onSelectPiece?.(piece);
+                  }}
+                  className={`p-2 rounded-xl text-left border transition-all flex items-center gap-2.5 min-w-0 ${
+                    isCurrent
+                      ? 'bg-[#EAE2D2] border-[#4E4634] shadow-xs'
+                      : 'bg-[#FAF7F0]/80 border-[#4E4634]/14 hover:border-[#4E4634]/40'
+                  }`}
+                >
+                  <img
+                    src={thumb}
+                    alt={piece.title}
+                    loading="lazy"
+                    className="w-10 h-11 rounded-lg object-contain bg-[#F4EFE4] shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <p className="font-display text-xs text-[#1C1914] truncate">
+                      {piece.title}
+                    </p>
+                    <p className="text-[10.5px] font-bold text-[#4E4634]">
+                      {piece.price > 0 ? `${piece.price} $` : '3D'}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

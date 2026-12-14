@@ -103,16 +103,6 @@ function LogoDotSuffix() {
       />
       <circle cx="166.5" cy="39" r="2.7" fill="#C2B088" />
       <circle cx="165.8" cy="38.2" r="0.85" fill="#FAF7F0" opacity="0.92" />
-      <text
-        x="172.5"
-        y="42"
-        fill="#4E4634"
-        fontFamily="Satoshi, sans-serif"
-        fontSize="14"
-        fontWeight="700"
-      >
-        com
-      </text>
     </>
   );
 }
@@ -120,10 +110,10 @@ function LogoDotSuffix() {
 function LogoMarkSvg() {
   return (
     <svg
-      viewBox="0 0 218 58"
+      viewBox="0 0 180 58"
       preserveAspectRatio="xMinYMid meet"
       className={LOGO_SVG_CLS}
-      aria-label="Ta référence.com"
+      aria-label="Ta référence"
     >
       <LogoSheenGradient />
       <path
