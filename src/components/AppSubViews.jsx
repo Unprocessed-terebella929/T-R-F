@@ -58,6 +58,7 @@ function ActiveView(props) {
         activeItem={studioItem}
         products={products}
         onSelectItem={props.onSelectItem}
+        onAddToCart={props.onAddToCart}
       />
     );
   }

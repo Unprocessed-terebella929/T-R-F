@@ -51,7 +51,7 @@
       ]
     },
     {
-      "source": "/(assets|fonts)/(.*)",
+      "source": "/(assets|fonts|showroom)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -70,7 +70,7 @@
       "destination": "/api/indexnow?token=:token"
     },
     {
-      "source": "/((?!api/|assets/|fonts/|\\.well-known/|robots\\.txt$|sitemap\\.xml$|llms\\.txt$|site\\.webmanifest$|browserconfig\\.xml$|safari-pinned-tab\\.svg$|favicon.*|apple-touch-icon.*|icon-.*|og-.*|tv-banner.*|mobile-card.*|mstile.*|google[a-z0-9]+\\.html$).*)",
+      "source": "/((?!api/|assets/|fonts/|showroom/|\\.well-known/|robots\\.txt$|sitemap\\.xml$|llms\\.txt$|site\\.webmanifest$|browserconfig\\.xml$|safari-pinned-tab\\.svg$|favicon.*|apple-touch-icon.*|icon-.*|og-.*|tv-banner.*|mobile-card.*|mstile.*|google[a-z0-9]+\\.html$).*)",
       "destination": "/index.html"
     }
   ]

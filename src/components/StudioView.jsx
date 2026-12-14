@@ -1,428 +1,251 @@
 import { useState } from 'react';
-import { OrbitIcon, RotateIcon } from './Icons.jsx';
-import { Real3DViewer } from './Real3DViewer.jsx';
+import { ShowroomRailStage } from './ShowroomRailStage.jsx';
 import { StudioAccessGate, readStudioHdAccess } from './StudioAccessGate.jsx';
 import {
   LightPresetBar,
   MultiAngleStudioPanel,
-  SinglePhotoUploader,
   StudioSpecsPanel
 } from './StudioRubriques.jsx';
+import { resolveShowroomCollection } from '../data/showroomCapsule.js';
+import { isolateProductDataUrl } from '../utils/productMatting.js';
 import { QUALITY_PROFILES } from '../utils/webgl3dShaders.js';
 
-const STAGE_CARD_CLS = [
-  'py-2 sm:py-4',
-  'grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-10 items-center'
+const PILL_CLS = [
+  'px-3.5 py-1.5 min-h-[34px] rounded-full text-[11px] font-semibold',
+  'transition-all whitespace-nowrap'
 ].join(' ');
-const TAB_BTN_CLS = [
-  'px-3.5 py-2 min-h-[38px] rounded-full text-xs font-medium',
-  'whitespace-nowrap transition-colors'
-].join(' ');
-const CTRL_BTN_CLS = [
-  'inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px]',
-  'rounded-full text-xs font-medium'
-].join(' ');
-const THUMB_BASE_CLS = [
-  'w-12 h-14 sm:w-14 sm:h-16 rounded-xl overflow-hidden',
-  'border-2 shrink-0 transition-transform'
-].join(' ');
-const SLIDER_LABEL_CLS =
-  'flex items-center justify-between gap-2.5 text-xs text-[#665E4E] min-w-0';
 
-const RUBRIQUES = [
-  { id: 'single', label: '1 Photo → 3D 360°' },
-  { id: 'multi', label: 'Multi-Angles 360° HD' },
-  { id: 'specs', label: 'Spécifications & Guide' }
-];
-
-const DEMO_SPECIMEN_IMG = '/icon-512.png';
-
-function StudioRubriqueTabs({ activeTab, hdUnlocked, onChange }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-        {RUBRIQUES.map((tab) => {
-          const cls =
-            activeTab === tab.id ? 'btn-limewood' : 'btn-vintage-ghost';
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => onChange(tab.id)}
-              className={`${TAB_BTN_CLS} ${cls}`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-      <span className="text-[10.5px] font-medium text-[#665E4E]">
-        {hdUnlocked ? 'Mode actif : HD Atelier ✓' : 'Mode actif : Découverte Standard'}
-      </span>
-    </div>
-  );
-}
-
-function StudioThumbnailStrip({ products, targetId, onSelectItem }) {
-  if (products.length <= 1) {
-    return null;
+function readImportedPhotoAs3DCutout(file, onDone) {
+  if (!file || !file.type.startsWith('image/')) {
+    return;
   }
-  return (
-    <div className="flex items-center gap-2 overflow-x-auto p-1 no-scrollbar">
-      {products.map((item) => {
-        const active = item.id === targetId;
-        const border = active
-          ? 'border-[#4E4634] scale-105'
-          : 'border-transparent opacity-70 hover:opacity-100';
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onSelectItem(item)}
-            className={`${THUMB_BASE_CLS} ${border}`}
-          >
-            <img
-              src={item.image}
-              alt={item.title}
-              className="w-full h-full object-cover"
-            />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function QualityToggleBar({ quality, hdUnlocked, onSelectQuality, onAskHd }) {
-  const stdCls = quality === 'standard' ? 'btn-limewood' : 'btn-vintage-ghost';
-  const hdCls = quality === 'hd' ? 'btn-limewood' : 'btn-vintage-ghost';
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <button
-        type="button"
-        onClick={() => onSelectQuality('standard')}
-        className={`${CTRL_BTN_CLS} ${stdCls}`}
-      >
-        Standard (Gratuit)
-      </button>
-      <button
-        type="button"
-        onClick={() => (hdUnlocked ? onSelectQuality('hd') : onAskHd())}
-        className={`${CTRL_BTN_CLS} ${hdCls}`}
-      >
-        {hdUnlocked ? 'HD Atelier · Actif' : 'Haute Définition (Pass 9,50 $)'}
-      </button>
-    </div>
-  );
-}
-
-function MotionControlBar({ state, actions }) {
-  const mode180Cls =
-    state.spinMode === '180' ? 'btn-limewood' : 'btn-vintage-ghost';
-  const mode360Cls =
-    state.spinMode === '360' ? 'btn-limewood' : 'btn-vintage-ghost';
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <button
-        type="button"
-        onClick={() => actions.setSpinMode('360')}
-        className={`${CTRL_BTN_CLS} ${mode360Cls}`}
-      >
-        <OrbitIcon className="w-3.5 h-3.5" />
-        <span>Orbite 360°</span>
-      </button>
-      <button
-        type="button"
-        onClick={() => actions.setSpinMode('180')}
-        className={`${CTRL_BTN_CLS} ${mode180Cls}`}
-      >
-        <RotateIcon className="w-3.5 h-3.5" />
-        <span>Oscillation 180°</span>
-      </button>
-      <button
-        type="button"
-        onClick={actions.toggleAuto}
-        className={`${CTRL_BTN_CLS} btn-vintage-ghost`}
-      >
-        {state.autoRotate ? 'Pause' : 'Animer'}
-      </button>
-      <button
-        type="button"
-        onClick={actions.toggleCutout}
-        className={`${CTRL_BTN_CLS} ${
-          state.autoCutout ? 'btn-limewood' : 'btn-vintage-ghost'
-        }`}
-      >
-        {state.autoCutout ? 'Flottaison sans fond ✓' : 'Fond original'}
-      </button>
-    </div>
-  );
-}
-
-function StudioSliders({ state, actions, hdUnlocked }) {
-  const maxZoom = hdUnlocked ? 2.0 : 1.45;
-  const rangeCls = 'flex-1 min-w-0 max-w-[9.5rem] accent-[#4E4634]';
-  return (
-    <div className="space-y-2 w-full max-w-xs min-w-0">
-      <label className={SLIDER_LABEL_CLS}>
-        <span className="shrink-0">Zoom ({Math.round(state.zoom * 100)}%)</span>
-        <input
-          type="range"
-          min="0.85"
-          max={maxZoom}
-          step="0.05"
-          value={Math.min(state.zoom, maxZoom)}
-          onChange={(e) => actions.setZoom(Number(e.target.value))}
-          className={rangeCls}
-        />
-      </label>
-      <label className={SLIDER_LABEL_CLS}>
-        <span className="shrink-0">
-          Volume 3D ({Math.round(state.relief * 100)}%)
-        </span>
-        <input
-          type="range"
-          min="0.4"
-          max={hdUnlocked ? 1.8 : 1.2}
-          step="0.1"
-          value={state.relief}
-          onChange={(e) => actions.setRelief(Number(e.target.value))}
-          className={rangeCls}
-        />
-      </label>
-      <label className={SLIDER_LABEL_CLS}>
-        <span className="shrink-0">
-          Vitesse ({Math.round(state.speed * 100)}%)
-        </span>
-        <input
-          type="range"
-          min="0.4"
-          max="2.2"
-          step="0.1"
-          value={state.speed}
-          onChange={(e) => actions.setSpeed(Number(e.target.value))}
-          className={rangeCls}
-        />
-      </label>
-    </div>
-  );
-}
-
-function StudioInteractiveStage({ s, profile }) {
-  return (
-    <div className={STAGE_CARD_CLS}>
-      <Real3DViewer
-        image={s.displayImage}
-        angles3D={s.displayAngles}
-        spinMode={s.spinMode}
-        autoRotate={s.autoRotate}
-        zoom={s.zoom}
-        relief={s.relief}
-        quality={s.quality}
-        lightPreset={s.lightPreset}
-        speed={s.speed}
-        autoCutout={s.autoCutout}
-      />
-      <div className="archival-card rounded-2xl p-4 sm:p-5 lg:p-6">
-        <StudioStageInspector s={s} profile={profile} />
-      </div>
-    </div>
-  );
-}
-
-const EMPTY_ANGLES = ['', '', '', '', '', ''];
-
-function resolveDisplayAngles(rubrique, hdUnlocked, activeMulti, target) {
-  if (!hdUnlocked) {
-    return [];
-  }
-  if (rubrique === 'multi' && activeMulti.length >= 2) {
-    return activeMulti;
-  }
-  return Array.isArray(target?.angles3D) ? target.angles3D : [];
-}
-
-function resolveSourceCount(angles, image) {
-  if (angles.length >= 2) {
-    return angles.length;
-  }
-  return image ? 1 : 0;
-}
-
-function useStudioMotionControls() {
-  const [spinMode, setSpinMode] = useState('360');
-  const [autoRotate, setAutoRotate] = useState(true);
-  const [zoom, setZoom] = useState(1.06);
-  const [relief, setRelief] = useState(1.05);
-  const [lightPreset, setLightPreset] = useState(0);
-  const [speed, setSpeed] = useState(1);
-  const [autoCutout, setAutoCutout] = useState(true);
-  return {
-    spinMode,
-    setSpinMode,
-    autoRotate,
-    toggleAuto: () => setAutoRotate((prev) => !prev),
-    zoom,
-    setZoom,
-    relief,
-    setRelief,
-    lightPreset,
-    setLightPreset,
-    speed,
-    setSpeed,
-    autoCutout,
-    toggleCutout: () => setAutoCutout((prev) => !prev)
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (typeof reader.result !== 'string') return;
+    const rawUrl = reader.result;
+    const img = new Image();
+    img.onload = () => {
+      try {
+        onDone(isolateProductDataUrl(img, 1024));
+      } catch {
+        onDone(rawUrl);
+      }
+    };
+    img.onerror = () => onDone(rawUrl);
+    img.src = rawUrl;
   };
+  reader.readAsDataURL(file);
 }
 
-function useStudioController(activeItem, products) {
-  const [rubrique, setRubrique] = useState('single');
+export function StudioView({
+  activeItem,
+  products,
+  onSelectItem,
+  onAddToCart
+}) {
   const [hdUnlocked, setHdUnlocked] = useState(() => readStudioHdAccess());
   const [quality, setQuality] = useState(() =>
     readStudioHdAccess() ? 'hd' : 'standard'
   );
+  const [lightPreset, setLightPreset] = useState(0);
+  const [relief, setRelief] = useState(0.66);
+  const [customPhoto, setCustomPhoto] = useState('');
+  const [multiAngles, setMultiAngles] = useState(['', '', '', '', '', '']);
+  const [drawerTab, setDrawerTab] = useState('');
   const [showGate, setShowGate] = useState(false);
-  const [customSingle, setCustomSingle] = useState('');
-  const [multiAngles, setMultiAngles] = useState(EMPTY_ANGLES);
-  const motion = useStudioMotionControls();
+  const [focusId, setFocusId] = useState(activeItem?.id || '');
 
-  const target = activeItem || products[0] || null;
+  const basePieces = resolveShowroomCollection(products, customPhoto);
   const activeMulti = multiAngles.filter(Boolean);
-  const displayAngles = resolveDisplayAngles(
-    rubrique,
-    hdUnlocked,
-    activeMulti,
-    target
-  );
-  const safeCustom = hdUnlocked ? customSingle : '';
-  const displayImage = safeCustom || target?.image || DEMO_SPECIMEN_IMG;
+  const pieces =
+    activeMulti.length >= 2
+      ? basePieces.map((p, idx) =>
+          idx === 0 ? { ...p, angles3D: activeMulti } : p
+        )
+      : basePieces;
 
-  return {
-    ...motion,
-    rubrique,
-    setRubrique,
-    hdUnlocked,
-    unlockHd: () => {
-      setHdUnlocked(true);
-      setQuality('hd');
-      setShowGate(false);
-    },
-    quality: hdUnlocked ? quality : 'standard',
-    setQuality,
-    showGate,
-    setShowGate,
-    customSingle,
-    setCustomSingle,
-    multiAngles,
-    setAngleAt: (idx, url) =>
-      setMultiAngles((prev) => prev.map((v, i) => (i === idx ? url : v))),
-    clearAngles: () => setMultiAngles(EMPTY_ANGLES),
-    lightPreset: hdUnlocked ? motion.lightPreset : 0,
-    target,
-    displayImage,
-    displayAngles
+  const profile = QUALITY_PROFILES[quality] || QUALITY_PROFILES.standard;
+
+  const handleUploadSingle = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    readImportedPhotoAs3DCutout(file, (cutoutUrl) => {
+      setCustomPhoto(cutoutUrl);
+      setFocusId('CUSTOM-IMPORTED-3D');
+    });
   };
-}
 
-function StudioStageHeader({ s, profile }) {
-  const heading =
-    s.hdUnlocked && s.customSingle
-      ? 'Votre Photo en 3D 360°'
-      : s.target?.title || 'Démonstration Emblème Ta référence';
-  const qualityDesc =
-    s.quality === 'standard'
-      ? ' · Consultation libre (import réservé aux abonnés)'
-      : ' · Rendu Haute Définition PBR';
-  return (
-    <div>
-      <span className="embroidered-mark">
-        ·⊹ STUDIO 3D VOLUMÉTRIQUE · {profile.label} ⊹·
-      </span>
-      <h2 className="font-display text-2xl sm:text-3xl text-[#1C1914] mt-1 break-words">
-        {heading}
-      </h2>
-      <p className="text-[11px] text-[#665E4E] mt-1">
-        {profile.triangles} triangles WebGL · Texture {profile.maxTexSize} px
-        {qualityDesc}
-      </p>
-    </div>
-  );
-}
-
-function StudioStageInspector({ s, profile }) {
-  const gateOpen = (s.rubrique === 'multi' && !s.hdUnlocked) || s.showGate;
-  const gateTitle =
-    s.rubrique === 'multi'
-      ? 'Multi-Angles 360° HD réservé aux abonnés'
-      : 'Débloquez la Haute Définition Atelier';
-
-  return (
-    <div className="space-y-4 min-w-0">
-      <StudioStageHeader s={s} profile={profile} />
-      <QualityToggleBar
-        quality={s.quality}
-        hdUnlocked={s.hdUnlocked}
-        onSelectQuality={s.setQuality}
-        onAskHd={() => s.setShowGate(true)}
-      />
-      {s.rubrique === 'single' && (
-        <SinglePhotoUploader
-          opts={{
-            hdUnlocked: s.hdUnlocked,
-            hasCustom: Boolean(s.hdUnlocked && s.customSingle),
-            onUpload: s.setCustomSingle,
-            onReset: () => s.setCustomSingle(''),
-            onAskHd: () => s.setShowGate(true)
+  const toolbarActions = (
+    <div className="flex items-center gap-2">
+      <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#171614] text-[#FAF7F0] hover:bg-[#3B6FF5] text-[10px] font-bold tracking-[0.12em] uppercase cursor-pointer transition-colors">
+        <span>+ Importer en 3D</span>
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={handleUploadSingle}
+          className="hidden"
+        />
+      </label>
+      {customPhoto && (
+        <button
+          type="button"
+          onClick={() => {
+            setCustomPhoto('');
+            setFocusId('');
           }}
-        />
+          className="px-2.5 py-1 rounded-full border border-[#1C1914]/15 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#5C5649] hover:text-[#171614]"
+        >
+          Réinitialiser
+        </button>
       )}
-      {s.rubrique === 'multi' && s.hdUnlocked && (
-        <MultiAngleStudioPanel
-          angles={s.multiAngles}
-          onSetAngle={s.setAngleAt}
-          onClear={s.clearAngles}
-        />
-      )}
-      {gateOpen && (
-        <StudioAccessGate contextLabel={gateTitle} onUnlocked={s.unlockHd} />
-      )}
-      <MotionControlBar state={s} actions={s} />
-      <LightPresetBar
-        lightPreset={s.lightPreset}
-        hdUnlocked={s.hdUnlocked}
-        onChange={s.setLightPreset}
-        onAskHd={() => s.setShowGate(true)}
-      />
-      <StudioSliders state={s} actions={s} hdUnlocked={s.hdUnlocked} />
     </div>
   );
-}
-
-export function StudioView({ activeItem, products, onSelectItem }) {
-  const s = useStudioController(activeItem, products);
-  const profile = QUALITY_PROFILES[s.quality] || QUALITY_PROFILES.standard;
-  const sourceCount = resolveSourceCount(s.displayAngles, s.displayImage);
 
   return (
-    <section className="space-y-4 animate-rise">
-      <StudioRubriqueTabs
-        activeTab={s.rubrique}
-        hdUnlocked={s.hdUnlocked}
-        onChange={s.setRubrique}
-      />
-      {s.rubrique === 'specs' ? (
-        <StudioSpecsPanel quality={s.quality} sourceCount={sourceCount} />
-      ) : (
-        <StudioInteractiveStage s={s} profile={profile} />
-      )}
-      <StudioThumbnailStrip
-        products={products}
-        targetId={s.target?.id}
-        onSelectItem={(item) => {
-          s.setCustomSingle('');
-          onSelectItem(item);
+    <section className="space-y-5 animate-rise">
+      {/* Champ Showroom 3D principal inspiré de la vidéo : Tringle sans cadre + Focus Face/Dos + Nuancier suspendu */}
+      <ShowroomRailStage
+        pieces={pieces}
+        initialFocusedId={focusId || activeItem?.id || ''}
+        quality={hdUnlocked ? quality : 'standard'}
+        lightPreset={hdUnlocked ? lightPreset : 0}
+        relief={relief}
+        toolbarSlot={toolbarActions}
+        onSelectPiece={(item) => {
+          setFocusId(item.id);
+          if (!item.isDemoCapsule && !item.isCustomImport) {
+            onSelectItem?.(item);
+          }
         }}
+        onAddToCart={onAddToCart}
+        onOpenAtelier={() =>
+          setDrawerTab((prev) => (prev === 'atelier' ? '' : 'atelier'))
+        }
       />
+
+      {/* Barre discrète d'options avancées d'atelier (zéro encombrement sur la scène 3D) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              setDrawerTab((t) => (t === 'atelier' ? '' : 'atelier'))
+            }
+            className={`${PILL_CLS} ${
+              drawerTab === 'atelier' ? 'btn-limewood' : 'btn-vintage-ghost'
+            }`}
+          >
+            Réglages Éclairage & Relief 3D
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawerTab((t) => (t === 'multi' ? '' : 'multi'))}
+            className={`${PILL_CLS} ${
+              drawerTab === 'multi' ? 'btn-limewood' : 'btn-vintage-ghost'
+            }`}
+          >
+            Multi-Angles 360° HD
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawerTab((t) => (t === 'specs' ? '' : 'specs'))}
+            className={`${PILL_CLS} ${
+              drawerTab === 'specs' ? 'btn-limewood' : 'btn-vintage-ghost'
+            }`}
+          >
+            Guide Capture Studio
+          </button>
+        </div>
+
+        <span className="text-[10.5px] font-medium text-[#665E4E]">
+          Moteur Three.js PBR · {profile.label}
+        </span>
+      </div>
+
+      {drawerTab === 'atelier' && (
+        <div className="rounded-2xl border border-[#4E4634]/12 bg-[#FAF7F0]/90 p-4 sm:p-5 space-y-4 animate-rise">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <LightPresetBar
+              lightPreset={hdUnlocked ? lightPreset : 0}
+              hdUnlocked={hdUnlocked}
+              onChange={setLightPreset}
+              onAskHd={() => setShowGate(true)}
+            />
+            <label className="flex items-center gap-3 text-xs text-[#665E4E]">
+              <span>Relief 3D ({Math.round(relief * 100)}%)</span>
+              <input
+                type="range"
+                min="0.35"
+                max="1.25"
+                step="0.05"
+                value={relief}
+                onChange={(e) => setRelief(Number(e.target.value))}
+                className="w-32 accent-[#1C1914]"
+              />
+            </label>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setQuality('standard')}
+                className={`${PILL_CLS} ${
+                  quality === 'standard' ? 'btn-limewood' : 'btn-vintage-ghost'
+                }`}
+              >
+                Standard
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  hdUnlocked ? setQuality('hd') : setShowGate(true)
+                }
+                className={`${PILL_CLS} ${
+                  quality === 'hd' ? 'btn-limewood' : 'btn-vintage-ghost'
+                }`}
+              >
+                {hdUnlocked ? 'HD 4K PBR ✓' : 'Activer HD 4K'}
+              </button>
+            </div>
+          </div>
+          {showGate && (
+            <StudioAccessGate
+              contextLabel="Débloquez l’éclairage cinéma & textures 4K PBR"
+              onUnlocked={() => {
+                setHdUnlocked(true);
+                setQuality('hd');
+                setShowGate(false);
+              }}
+            />
+          )}
+        </div>
+      )}
+
+      {drawerTab === 'multi' && (
+        <div className="rounded-2xl border border-[#4E4634]/12 bg-[#FAF7F0]/90 p-4 sm:p-5 space-y-4 animate-rise">
+          {hdUnlocked ? (
+            <MultiAngleStudioPanel
+              angles={multiAngles}
+              onSetAngle={(idx, url) =>
+                setMultiAngles((prev) =>
+                  prev.map((v, i) => (i === idx ? url : v))
+                )
+              }
+              onClear={() => setMultiAngles(['', '', '', '', '', ''])}
+            />
+          ) : (
+            <StudioAccessGate
+              contextLabel="Multi-Angles 360° HD réservé aux membres Atelier"
+              onUnlocked={() => {
+                setHdUnlocked(true);
+                setQuality('hd');
+              }}
+            />
+          )}
+        </div>
+      )}
+
+      {drawerTab === 'specs' && (
+        <StudioSpecsPanel quality={quality} sourceCount={pieces.length} />
+      )}
     </section>
   );
 }

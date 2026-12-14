@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { MAISONS } from '../data/storeCatalog.js';
+import { resolveShowroomCollection } from '../data/showroomCapsule.js';
 import { PlusIcon, SearchIcon } from './Icons.jsx';
 import { Reveal } from './Reveal.jsx';
+import { ShowroomRailStage } from './ShowroomRailStage.jsx';
 
 const EMPTY_SLOTS = ['I', 'II', 'III'];
 
@@ -428,15 +430,57 @@ export function BoutiqueView(props) {
   const [localMaison, setLocalMaison] = useState(maison);
   const [query, setQuery] = useState(initialQuery);
   const [sortBy, setSortBy] = useState('recent');
+  const [displayMode, setDisplayMode] = useState('rail');
   const activeMaison = onSelectMaison ? maison : localMaison;
   const handleSelectMaison = onSelectMaison || setLocalMaison;
   const filtered = filterProducts(products, activeMaison, query, sortBy);
+  const showroomPieces = resolveShowroomCollection(filtered);
 
   return (
     <section className="space-y-6 animate-rise">
       <BoutiqueToolbar query={query} onQueryChange={setQuery} sortBy={sortBy} onSortChange={setSortBy} />
-      <MaisonFilterRail maison={activeMaison} onSelect={handleSelectMaison} />
-      {filtered.length === 0 ? (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <MaisonFilterRail maison={activeMaison} onSelect={handleSelectMaison} />
+        <div
+          role="group"
+          aria-label="Mode d’affichage de la vitrine"
+          className="inline-flex items-center p-0.5 rounded-full border border-[#4E4634]/18 bg-[#FAF7F0]"
+        >
+          <button
+            type="button"
+            onClick={() => setDisplayMode('rail')}
+            className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+              displayMode === 'rail'
+                ? 'bg-[#1C1914] text-[#FAF7F0]'
+                : 'text-[#665E4E] hover:text-[#1C1914]'
+            }`}
+          >
+            Showroom 3D
+          </button>
+          <button
+            type="button"
+            onClick={() => setDisplayMode('grid')}
+            className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-colors ${
+              displayMode === 'grid'
+                ? 'bg-[#1C1914] text-[#FAF7F0]'
+                : 'text-[#665E4E] hover:text-[#1C1914]'
+            }`}
+          >
+            Grille
+          </button>
+        </div>
+      </div>
+
+      {displayMode === 'rail' ? (
+        <ShowroomRailStage
+          pieces={showroomPieces}
+          quality="standard"
+          onAddToCart={props.onAddToCart}
+          onOpenAtelier={(piece) =>
+            props.onOpenStudio?.(piece.isDemoCapsule ? null : piece)
+          }
+        />
+      ) : filtered.length === 0 ? (
         <EmptyCatalogGrid />
       ) : (
         <div className={GRID_CLS}>

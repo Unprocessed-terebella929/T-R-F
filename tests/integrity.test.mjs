@@ -11,8 +11,34 @@ import {
 import sitemapHandler from '../api/sitemap.js';
 import { buildSculptedSolid } from '../src/utils/webgl3dEngine.js';
 import { QUALITY_PROFILES } from '../src/utils/webgl3dShaders.js';
+import {
+  SHOWROOM_CAPSULE_PIECES,
+  resolveShowroomCollection
+} from '../src/data/showroomCapsule.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
+
+test('Three.js 3D Showroom Capsule assets, hanging variants, and Vercel routes are intact', () => {
+  assert.equal(SHOWROOM_CAPSULE_PIECES.length, 4);
+  for (const asset of [
+    'showroom/piece-01-black.webp',
+    'showroom/piece-01-ecru.webp',
+    'showroom/piece-02-hoodie-ecru.webp',
+    'showroom/piece-03-tee-lavender.webp',
+    'showroom/piece-04-tee-charcoal.webp'
+  ]) {
+    const full = path.join(ROOT, 'public', asset);
+    assert.ok(fs.existsSync(full), `Missing showroom cutout public/${asset}`);
+    assert.ok(fs.statSync(full).size > 15000, `Showroom cutout ${asset} looks empty`);
+  }
+
+  const customList = resolveShowroomCollection([], 'data:image/webp;base64,UklGR');
+  assert.equal(customList.length, 5);
+  assert.equal(customList[0].id, 'CUSTOM-IMPORTED-3D');
+
+  const vercelCfg = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8');
+  assert.ok(vercelCfg.includes('showroom/'), 'vercel.json must exempt /showroom/ static cutouts');
+});
 
 test('Keyboard live input preserves spaces and multiline paragraphs while blocking XSS', () => {
   const typedTitle = sanitizeLiveText('Montre Royale ', 80, false);
