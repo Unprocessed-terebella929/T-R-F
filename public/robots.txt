@@ -7,6 +7,7 @@ Allow: /suivi
 Allow: /signatures
 Allow: /confidentialite
 Allow: /llms.txt
+Allow: /humans.txt
 Allow: /sitemap.xml
 Allow: /api/sitemap
 Disallow: /api/auth-gate
@@ -25,6 +26,9 @@ Allow: /
 User-agent: Storebot-Google
 Allow: /
 
+User-agent: Google-InspectionTool
+Allow: /
+
 User-agent: Applebot
 Allow: /
 
@@ -34,10 +38,22 @@ Allow: /
 User-agent: Bingbot
 Allow: /
 
+User-agent: AdIdxBot
+Allow: /
+
 User-agent: DuckDuckBot
 Allow: /
 
 User-agent: Yandex
+Allow: /
+
+User-agent: BraveBot
+Allow: /
+
+User-agent: Qwantify
+Allow: /
+
+User-agent: PetalBot
 Allow: /
 
 User-agent: OAI-SearchBot
@@ -58,6 +74,9 @@ Allow: /
 User-agent: Google-Extended
 Allow: /
 
+User-agent: meta-externalagent
+Allow: /
+
 User-agent: facebookexternalhit
 Allow: /
 
@@ -65,6 +84,9 @@ User-agent: Twitterbot
 Allow: /
 
 User-agent: WhatsApp
+Allow: /
+
+User-agent: TelegramBot
 Allow: /
 
 Sitemap: https://www.tareference.click/sitemap.xml

@@ -23,22 +23,23 @@ async function readCatalogStats() {
 
 export default async function handler(_req, res) {
   const stats = await readCatalogStats();
-  const indexToken = (process.env.INDEXNOW_PUBLIC_TOKEN || '').trim();
+  const indexToken =
+    (process.env.INDEXNOW_PUBLIC_TOKEN || '').trim() ||
+    'a9f3e7c1b4d842099e6f1a2c3d4e5f60';
   const endpoints = {
     robots: `${SITE_URL}/robots.txt`,
+    humans: `${SITE_URL}/humans.txt`,
     sitemap: `${SITE_URL}/sitemap.xml`,
     llms: `${SITE_URL}/llms.txt`,
     manifest: `${SITE_URL}/site.webmanifest`,
     browserconfig: `${SITE_URL}/browserconfig.xml`,
     securityTxt: `${SITE_URL}/.well-known/security.txt`,
-    ogImage: `${SITE_URL}/og-tareference.png`,
-    ogImageSquare: `${SITE_URL}/og-tareference-square.png`,
-    tvBanner: `${SITE_URL}/tv-banner-1280x720.png`,
-    safariPinnedTab: `${SITE_URL}/safari-pinned-tab.svg`
+    ogImage: `${SITE_URL}/og-tareference.png?v=4`,
+    ogImageSquare: `${SITE_URL}/og-tareference-square.png?v=4`,
+    tvBanner: `${SITE_URL}/tv-banner-1280x720.png?v=4`,
+    safariPinnedTab: `${SITE_URL}/safari-pinned-tab.svg`,
+    indexNowKey: `${SITE_URL}/${indexToken}.txt`
   };
-  if (indexToken) {
-    endpoints.indexNowKey = `${SITE_URL}/${indexToken}.txt`;
-  }
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
   return res.status(200).json({

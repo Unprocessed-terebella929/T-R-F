@@ -7,15 +7,15 @@ const STATIC_ROUTES = [
     path: '/',
     changefreq: 'daily',
     priority: '1.0',
-    image: `${SITE_URL}/og-tareference.png`,
-    title: 'Ta référence — L’essentiel, bien choisi. | Kinshasa, RDC'
+    image: `${SITE_URL}/og-tareference.png?v=4`,
+    title: 'Ta référence'
   },
   {
     path: '/boutique',
     changefreq: 'daily',
     priority: '0.95',
-    image: `${SITE_URL}/og-tareference-square.png`,
-    title: 'Boutique Ta référence — Sélection complète à Kinshasa'
+    image: `${SITE_URL}/og-tareference-square.png?v=4`,
+    title: 'Ta référence · Boutique Kinshasa'
   },
   { path: '/maison/bijouterie', changefreq: 'daily', priority: '0.9' },
   { path: '/maison/horlogerie', changefreq: 'daily', priority: '0.9' },
@@ -25,8 +25,8 @@ const STATIC_ROUTES = [
     path: '/studio',
     changefreq: 'weekly',
     priority: '0.85',
-    image: `${SITE_URL}/tv-banner-1280x720.png`,
-    title: 'Studio d’examen 3D Volumétrique — Ta référence'
+    image: `${SITE_URL}/tv-banner-1280x720.png?v=4`,
+    title: 'Ta référence · 3D Room'
   },
   { path: '/suivi', changefreq: 'weekly', priority: '0.75' },
   { path: '/signatures', changefreq: 'weekly', priority: '0.8' },
@@ -86,7 +86,7 @@ function buildImageNode(imageUrl, title) {
   return (
     `\n    <image:image>\n` +
     `      <image:loc>${escapeXml(imageUrl)}</image:loc>\n` +
-    `      <image:title>${escapeXml(title || 'Ta référence.com')}</image:title>\n` +
+    `      <image:title>${escapeXml(title || 'Ta référence')}</image:title>\n` +
     `    </image:image>`
   );
 }

@@ -122,6 +122,8 @@ test('Multi-platform SEO assets, OpenGraph PNGs, WebManifest and JSON-LD are val
     'og-tareference-square.png',
     'site.webmanifest',
     'robots.txt',
+    'humans.txt',
+    'a9f3e7c1b4d842099e6f1a2c3d4e5f60.txt',
     'llms.txt',
     '.well-known/security.txt'
   ]) {
@@ -130,6 +132,25 @@ test('Multi-platform SEO assets, OpenGraph PNGs, WebManifest and JSON-LD are val
       `Missing public/${asset}`
     );
   }
+
+  assert.ok(
+    html.includes('<title>Ta référence</title>') &&
+      html.includes('property="og:title" content="Ta référence"') &&
+      !html.includes('ta-reference'),
+    'Share link title and metadata must be pure Ta référence without hyphenated prefixes'
+  );
+
+  const svgOg = fs.readFileSync(
+    path.join(ROOT, 'public', 'og-tareference.svg'),
+    'utf8'
+  );
+  assert.ok(!svgOg.includes('>com<'), 'OG SVG must never display .com');
+
+  const vercelCfg = fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8');
+  assert.ok(
+    vercelCfg.includes('vercel\\\\.app'),
+    'All hyphenated .vercel.app aliases must 301-redirect to www.tareference.click'
+  );
 });
 
 test('Dynamic XML Sitemap renders valid hreflang and Google Image extensions', async () => {

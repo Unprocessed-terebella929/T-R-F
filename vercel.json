@@ -10,6 +10,17 @@
       ],
       "destination": "https://www.tareference.click/:path",
       "permanent": true
+    },
+    {
+      "source": "/:path(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": ".*\\.vercel\\.app"
+        }
+      ],
+      "destination": "https://www.tareference.click/:path",
+      "permanent": true
     }
   ],
   "headers": [
@@ -29,7 +40,7 @@
         },
         {
           "key": "Strict-Transport-Security",
-          "value": "max-age=31536000; includeSubDomains"
+          "value": "max-age=31536000; includeSubDomains; preload"
         },
         {
           "key": "Content-Security-Policy",
@@ -38,7 +49,7 @@
       ]
     },
     {
-      "source": "/(favicon.*|apple-touch-icon.*|icon-.*|og-.*|tv-banner.*|mobile-card.*|mstile.*|safari-pinned-tab\\.svg|browserconfig\\.xml|site\\.webmanifest|robots\\.txt|sitemap\\.xml|llms\\.txt|\\.well-known/security\\.txt)",
+      "source": "/(favicon.*|apple-touch-icon.*|icon-.*|og-.*|tv-banner.*|mobile-card.*|mstile.*|safari-pinned-tab\\.svg|browserconfig\\.xml|site\\.webmanifest|robots\\.txt|humans\\.txt|a9f3e7c1b4d842099e6f1a2c3d4e5f60\\.txt|sitemap\\.xml|llms\\.txt|\\.well-known/security\\.txt)",
       "headers": [
         {
           "key": "Cross-Origin-Resource-Policy",
@@ -66,11 +77,7 @@
       "destination": "/api/sitemap"
     },
     {
-      "source": "/:token([a-z0-9]{32}).txt",
-      "destination": "/api/indexnow?token=:token"
-    },
-    {
-      "source": "/((?!api/|assets/|fonts/|\\.well-known/|robots\\.txt$|sitemap\\.xml$|llms\\.txt$|site\\.webmanifest$|browserconfig\\.xml$|safari-pinned-tab\\.svg$|favicon.*|apple-touch-icon.*|icon-.*|og-.*|tv-banner.*|mobile-card.*|mstile.*|google[a-z0-9]+\\.html$).*)",
+      "source": "/((?!api/|assets/|fonts/|\\.well-known/|robots\\.txt$|humans\\.txt$|a9f3e7c1b4d842099e6f1a2c3d4e5f60\\.txt$|sitemap\\.xml$|llms\\.txt$|site\\.webmanifest$|browserconfig\\.xml$|safari-pinned-tab\\.svg$|favicon.*|apple-touch-icon.*|icon-.*|og-.*|tv-banner.*|mobile-card.*|mstile.*|google[a-z0-9]+\\.html$).*)",
       "destination": "/index.html"
     }
   ]

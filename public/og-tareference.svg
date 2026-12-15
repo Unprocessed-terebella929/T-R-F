@@ -14,14 +14,13 @@
   <rect width="1200" height="630" fill="url(#bg)"/>
   <rect x="36" y="36" width="1128" height="558" rx="24" fill="none" stroke="#4E4634" stroke-opacity="0.22" stroke-width="2"/>
   <rect x="52" y="52" width="1096" height="526" rx="18" fill="none" stroke="#C2B088" stroke-opacity="0.45" stroke-width="1"/>
-  <text x="600" y="138" text-anchor="middle" font-family="Georgia, serif" font-size="20" letter-spacing="8" fill="#665E4E">✦  MAISON DE SÉLECTION · KINSHASA, RDC  ✦</text>
-  <line x1="360" y1="170" x2="840" y2="170" stroke="url(#gold)" stroke-width="2"/>
-  <text x="580" y="315" text-anchor="middle" font-family="Georgia, serif" font-size="92" font-weight="700" fill="#1C1914" letter-spacing="2">Ta référence</text>
-  <circle cx="852" cy="306" r="14" fill="#C2B088"/>
-  <circle cx="848" cy="302" r="4" fill="#FAF7F0"/>
-  <text x="875" y="315" font-family="system-ui, -apple-system, sans-serif" font-size="44" font-weight="700" fill="#4E4634">com</text>
-  <text x="600" y="388" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="30" letter-spacing="6" fill="#4E4634">L’ESSENTIEL, BIEN CHOISI.</text>
-  <rect x="170" y="445" width="860" height="58" rx="29" fill="#FAF7F0" stroke="#4E4634" stroke-opacity="0.18"/>
-  <text x="600" y="482" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="21" font-weight="500" fill="#4E4634">Bijouterie · Horlogerie · Maroquinerie · Textiles  |  M-Pesa · Orange · Airtel</text>
-  <text x="600" y="555" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="20" letter-spacing="3" fill="#665E4E">WWW.TAREFERENCE.CLICK</text>
+  <text x="600" y="142" text-anchor="middle" font-family="Georgia, serif" font-size="20" letter-spacing="7" fill="#665E4E">MAISON DE SÉLECTION · KINSHASA, RDC</text>
+  <line x1="360" y1="172" x2="840" y2="172" stroke="url(#gold)" stroke-width="2"/>
+  <text x="594" y="314" text-anchor="middle" font-family="Georgia, serif" font-size="94" font-weight="700" fill="#1C1914" letter-spacing="1.5">Ta référence</text>
+  <circle cx="888" cy="304" r="12" fill="#C2B088"/>
+  <circle cx="884" cy="300" r="3.5" fill="#FAF7F0"/>
+  <text x="600" y="388" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="28" font-weight="700" letter-spacing="5" fill="#4E4634">L’ESSENTIEL, BIEN CHOISI.</text>
+  <rect x="175" y="442" width="850" height="58" rx="14" fill="#FAF7F0" stroke="#4E4634" stroke-opacity="0.2"/>
+  <text x="600" y="479" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="21" font-weight="500" fill="#4E4634">Bijouterie · Horlogerie · Maroquinerie · Textiles  |  3D Room</text>
+  <text x="600" y="554" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="19" font-weight="700" letter-spacing="2.5" fill="#665E4E">WWW.TAREFERENCE.CLICK</text>
 </svg>

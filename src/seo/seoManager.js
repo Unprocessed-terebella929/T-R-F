@@ -12,43 +12,42 @@ const MAISON_IDS = new Set([
 const ROUTE_META = {
   boutique: {
     path: '/boutique',
-    title:
-      'Ta référence — Bijouterie, Horlogerie, Maroquinerie & Textiles à Kinshasa',
+    title: 'Ta référence',
     description: [
-      'Maison de sélection à Kinshasa (RDC) : pièces choisies en bijouterie,',
-      'horlogerie, maroquinerie et textiles. Paiement M-Pesa, Orange Money,',
-      'Airtel Money ou à la livraison.'
+      'Ta référence (www.tareference.click), maison de sélection à Kinshasa (RDC) :',
+      'bijouterie, horlogerie, maroquinerie, textiles et 3D Room. Paiement M-Pesa,',
+      'Orange Money, Airtel Money ou à la livraison.'
     ].join(' ')
   },
   bijouterie: {
     path: '/maison/bijouterie',
-    title: 'Bijouterie à Kinshasa — Maison de sélection | Ta référence',
+    title: 'Ta référence · Bijouterie',
     description: [
       'Découvrez notre sélection de bijouterie à Kinshasa (RDC) sur',
-      'Ta référence. Pièces choisies, examen studio 3D et paiement sécurisé',
+      'Ta référence. Pièces choisies, exposition 3D Room et paiement sécurisé',
       'Mobile Money ou à la livraison.'
     ].join(' ')
   },
   horlogerie: {
     path: '/maison/horlogerie',
-    title: 'Horlogerie & Montres à Kinshasa — Ta référence',
+    title: 'Ta référence · Horlogerie',
     description: [
-      'Montres et garde-temps sélectionnés à Kinshasa (RDC). Examinez chaque',
-      'détail en Studio 3D et réglez par M-Pesa, Orange Money, Airtel Money',
-      'ou à la livraison.'
+      'Montres et garde-temps sélectionnés à Kinshasa (RDC) sur Ta référence.',
+      'Examinez chaque pièce en 3D Room et réglez par M-Pesa, Orange Money,',
+      'Airtel Money ou à la livraison.'
     ].join(' ')
   },
   maroquinerie: {
     path: '/maison/maroquinerie',
-    title: 'Maroquinerie de prestige à Kinshasa — Ta référence',
+    title: 'Ta référence · Maroquinerie',
     description: [
       'Sacs, portefeuilles et accessoires de maroquinerie choisis à Kinshasa',
-      '(RDC). Livraison suivie en 4 sphères et paiement Mobile Money RDC.'
+      '(RDC) sur Ta référence. Suivi temps réel et paiement Mobile Money RDC.'
     ].join(' ')
   },
   textiles: {
     path: '/maison/textiles',
-    title: 'Textiles & Essentiels choisis à Kinshasa — Ta référence',
+    title: 'Ta référence · Textiles',
     description: [
       'Pièces textiles sélectionnées avec exigence à Kinshasa (RDC) sur',
       'Ta référence. L’essentiel, bien choisi, livré chez vous.'
@@ -56,7 +55,7 @@ const ROUTE_META = {
   },
   studio: {
     path: '/studio',
-    title: '3D Room (La Chambre 3D) — Ta référence Kinshasa',
+    title: 'Ta référence · 3D Room',
     description: [
       'Entrez dans la 3D Room de Ta référence : examinez chaque pièce sous',
       'toutes ses faces en 3D intégrale 360° avec descriptifs et prix à côté.'
@@ -64,7 +63,7 @@ const ROUTE_META = {
   },
   suivi: {
     path: '/suivi',
-    title: 'Suivi de produit en temps réel — Ta référence',
+    title: 'Ta référence · Suivi',
     description: [
       'Suivez votre produit en temps réel à Kinshasa grâce aux 2 feux de contrôle :',
       'départ de l’entrepôt et arrivée à destination.'
@@ -72,7 +71,7 @@ const ROUTE_META = {
   },
   signatures: {
     path: '/signatures',
-    title: 'Signatures, Dédicaces & Interpellations — Ta référence',
+    title: 'Ta référence · Signatures',
     description: [
       'Laissez votre dédicace, signature ou interpellation sur les pièces de',
       'Ta référence à Kinshasa.'
@@ -80,9 +79,9 @@ const ROUTE_META = {
   },
   confidentialite: {
     path: '/confidentialite',
-    title: 'Politique de Confidentialité & Mentions Légales — Ta référence',
+    title: 'Ta référence · Mentions légales & Confidentialité',
     description:
-      'Politique de confidentialité, protection des données personnelles et mentions légales de Ta référence à Kinshasa (RDC).'
+      'Mentions légales, CGV OHADA, protection des données personnelles et politique des cookies de Ta référence à Kinshasa (RDC).'
   }
 };
 
@@ -179,7 +178,7 @@ function syncBreadcrumbJsonLd(canonicalUrl, routeTitle, isRoot) {
     {
       '@type': 'ListItem',
       position: 1,
-      name: 'Accueil — Ta référence',
+      name: 'Ta référence',
       item: `${SITE_URL}/`
     }
   ];
@@ -328,7 +327,7 @@ export function syncCatalogJsonLd(products) {
   writeCatalogLdScript(scriptId, existing, {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    name: 'Catalogue Ta référence — Kinshasa',
+    name: 'Catalogue Ta référence · Kinshasa',
     numberOfItems: itemListElement.length,
     itemListElement
   });

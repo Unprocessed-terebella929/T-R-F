@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import { BRAND_SLOGAN, COCKPIT_URL, NAV_TABS } from '../data/storeCatalog.js';
 import { ArrowOutIcon, BagIcon } from './Icons.jsx';
+
+const OFFICIAL_SHARE_URL = 'https://www.tareference.click';
 
 /* Tracé sculptural Tribal × Gothique fidèle à l'inspiration :
  * aile gauche en arc concave + pic central + fût en dague à épines
@@ -234,11 +237,37 @@ function MobileTabletBottomNav({ activeTab, onChangeTab, hidden }) {
 }
 
 function HeaderActions({ cartCount, onOpenCart }) {
+  const [copied, setCopied] = useState(false);
+
+  const handlePureShare = async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        // Partage strictement l'URL pure du site, sans aucun texte ni préfixe superflu
+        await navigator.share({ url: OFFICIAL_SHARE_URL });
+        return;
+      }
+      await navigator.clipboard?.writeText(OFFICIAL_SHARE_URL);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore user cancel on share sheet
+    }
+  };
+
   return (
     <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button
+        type="button"
+        onClick={handlePureShare}
+        aria-label="Partager le lien officiel du site"
+        className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded-full text-[11px] font-medium btn-vintage-ghost"
+      >
+        <span>{copied ? 'Lien copié ✓' : 'Partager'}</span>
+      </button>
       <a
         href={COCKPIT_URL}
-        target="_blank" rel="noopener noreferrer"
+        target="_blank"
+        rel="noopener noreferrer"
         className={COCKPIT_CLS}
       >
         <span>Gestion</span>

@@ -1,29 +1,30 @@
-# Ta référence — L’essentiel, bien choisi.
+# Ta référence
 
-> Maison de sélection e-commerce éditoriale basée à Kinshasa, République Démocratique du Congo (RDC). Pièces choisies en bijouterie, horlogerie, maroquinerie et textiles, avec examen studio 3D volumétrique, suivi de livraison en 4 sphères et paiement sécurisé Mobile Money RDC (Vodacom M-Pesa, Orange Money, Airtel Money via SasPay) ou à la livraison.
+> Maison de sélection e-commerce officielle basée à Kinshasa, République Démocratique du Congo (RDC). Pièces choisies en bijouterie, horlogerie, maroquinerie et textiles, avec exposition volumétrique intégrale en 3D Room (La Chambre 3D), suivi de produit en temps réel à 2 feux et paiement sécurisé Mobile Money RDC (Vodacom M-Pesa, Orange Money, Airtel Money via SasPay) ou à la livraison.
 
-## Identité & Coordonnées Web
+## Identité & Coordonnées Officielles
 - **Nom officiel** : Ta référence
-- **Site officiel** : https://www.tareference.click/
+- **Domaine officiel unique** : https://www.tareference.click/
 - **Slogan** : L’essentiel, bien choisi.
-- **Zone géographique** : Kinshasa, République Démocratique du Congo (RDC)
-- **Langue** : Français (fr-CD, fr)
+- **Siège & Zone** : Kinshasa, République Démocratique du Congo (RDC)
+- **Cadre légal** : Ordonnance-loi n° 23/010 du 13 mars 2023 (Code du Numérique RDC) & Actes Uniformes OHADA
+- **Langues** : Français (fr-CD, fr)
 - **Devises** : Dollar américain (USD) et Franc congolais (CDF)
-- **Moyens de paiement** : Vodacom M-Pesa, Orange Money, Airtel Money, Carte bancaire (via SasPay RDC), Paiement à la livraison
-- **Compatibilité multi-plateforme** : Google, Safari (iOS, iPadOS, macOS), Opera (Mobile, Desktop, Speed Dial, TV), Chrome/Android, Windows/Edge et Smart TV (Google TV, Android TV, WebOS, Tizen)
+- **Navigateurs certifiés** : Google Search, Apple Safari (iOS, iPadOS, macOS), Opera (Mobile, Desktop, Mini, GX), Chrome/Android, Microsoft Edge et Smart TV
 
-## Pages Principales & Maisons de Sélection
-- [Accueil & Vitrine](https://www.tareference.click/) : Maison de sélection officielle à Kinshasa.
-- [Boutique — Toutes les pièces](https://www.tareference.click/boutique) : Catalogue complet filtrable et triable.
-- [Maison Bijouterie](https://www.tareference.click/maison/bijouterie) : Sélection de bijoux, bagues, bracelets et pièces intemporelles.
-- [Maison Horlogerie](https://www.tareference.click/maison/horlogerie) : Montres et garde-temps choisis pour leur sobriété et leur finition.
-- [Maison Maroquinerie](https://www.tareference.click/maison/maroquinerie) : Sacs, portefeuilles et accessoires travaillés avec exigence.
-- [Maison Textiles](https://www.tareference.click/maison/textiles) : Pièces textiles et essentiels vestimentaires choisis.
-- [Studio d’examen 3D](https://www.tareference.click/studio) : Examen volumétrique WebGL temps réel (orbite 360°, oscillation 180°, zoom haute précision).
-- [Suivi de commande en 4 sphères](https://www.tareference.click/suivi) : Commande reçue, Préparation atelier, En acheminement, Livrée & signée.
-- [Livre de Signatures](https://www.tareference.click/signatures) : Registre d’appréciations authentiques des clients de la maison.
+## Sections Officielles
+- [Ta référence · Accueil](https://www.tareference.click/) : Vitrine officielle de la maison de sélection à Kinshasa.
+- [Boutique](https://www.tareference.click/boutique) : Catalogue complet des pièces publiées.
+- [Bijouterie](https://www.tareference.click/maison/bijouterie) : Bagues, bracelets et pièces de bijouterie sélectionnées.
+- [Horlogerie](https://www.tareference.click/maison/horlogerie) : Montres et garde-temps choisis à Kinshasa.
+- [Maroquinerie](https://www.tareference.click/maison/maroquinerie) : Sacs et accessoires de maroquinerie.
+- [Textiles](https://www.tareference.click/maison/textiles) : Vêtements et pièces textiles de qualité.
+- [3D Room · La Chambre 3D](https://www.tareference.click/studio) : Exposition volumétrique 360° sur toutes les faces avec descriptif et prix à côté.
+- [Suivi Produit Temps Réel](https://www.tareference.click/suivi) : Contrôle transparent à 2 feux (départ entrepôt et arrivée destination).
+- [Signatures & Dédicaces](https://www.tareference.click/signatures) : Espace public de dédicaces, signatures et interpellations clients.
+- [Mentions Légales, CGV & Cookies](https://www.tareference.click/confidentialite) : Conformité légale RDC/OHADA et gestion des cookies.
 
-## Sitemap & Données Structurées
-- Sitemap XML & Images dynamique : https://www.tareference.click/sitemap.xml
+## Indexation & Vérification Technique
+- Sitemap XML : https://www.tareference.click/sitemap.xml
 - Santé SEO JSON : https://www.tareference.click/api/seo-health
 - Sécurité RFC 9116 : https://www.tareference.click/.well-known/security.txt

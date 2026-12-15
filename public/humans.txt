@@ -1,0 +1,6 @@
+/* SITE */
+Name: Ta référence
+URL: https://www.tareference.click/
+Location: Kinshasa, République Démocratique du Congo (CD)
+Language: Français (fr-CD, fr)
+Standards: HTML5, W3C WCAG 2.2 AA, WebGL Three.js 3D Room, Schema.org JSON-LD, Code du Numérique RDC 2023 & OHADA
